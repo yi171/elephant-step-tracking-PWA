@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Step Monitor">
+<meta name="theme-color" content="#ffffff">
+<title>Elephant step-count PWA — lo-fi prototype</title>
+<style>
+/* ---------- tokens (bound to the Figma variable set) ---------- */
+:root{
+  --ink:#222222; --dark:#444444; --muted:#777777; --line-strong:#9a9a9a;
+  --alert-text:#b34700; --alert-bg:#ffe8d6; --alert-line:#e8590c;
+  --bg:#ffffff; --surface:#f4f4f4; --line:#d0d0d0; --night:#f1f1f1; --bar:#8a8a8a; --surface-alt:#fafafa;
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;
+  background:#e6e6e6;color:var(--ink);-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;touch-action:manipulation;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left}
+button:active{opacity:.75}
+input{font:inherit;color:inherit}
+b{font-weight:700}
+.muted{color:var(--muted)} .sm{font-size:12px} .xs{font-size:11px} .center{text-align:center}
+.caret{font-size:10px;margin-left:4px}
+
+/* ---------- prototype toolbar (desktop only) ---------- */
+#toolbar{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:18px;padding:0 14px;background:#2a2a2a;color:#e8e8e8;font-size:12px;z-index:50;white-space:nowrap;overflow-x:auto}
+#toolbar .tb-title{font-weight:600;color:#fff;margin-right:auto}
+.tb-group{display:flex;align-items:center;gap:6px}
+.tb-lbl{color:#9a9a9a}
+.seg{display:flex;background:#444;border-radius:7px;padding:2px}
+.seg button{padding:4px 10px;border-radius:5px;color:#ccc;font-size:12px}
+.seg button.on{background:#f0f0f0;color:#222;font-weight:600}
+.tb-btn{padding:4px 10px;border:1px solid #666;border-radius:6px;color:#eee;font-size:12px}
+#tb-clock{font-variant-numeric:tabular-nums;color:#fff;min-width:38px}
+body.notoolbar #toolbar{display:none}
+
+/* ---------- stage + device frames ---------- */
+#stage{position:fixed;inset:44px 0 0 0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+body.notoolbar #stage{inset:0}
+#device{position:relative;background:var(--bg);overflow:hidden;transform-origin:center center;flex:none}
+#device.frame-iphone{width:390px;height:844px;border-radius:52px;border:10px solid #1b1b1b;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+#device.frame-ipad{width:1180px;height:820px;border-radius:26px;border:14px solid #1b1b1b;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+#device.frame-fit{width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+#app{position:relative;height:100%;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+
+/* status bar mock (frame previews only) */
+.statusbar{flex:none;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-weight:600;font-size:15px;position:relative}
+.statusbar .island{position:absolute;left:50%;top:12px;width:120px;height:34px;margin-left:-60px;background:var(--ink);border-radius:17px}
+.statusbar .ind{display:flex;gap:6px;align-items:center}
+.statusbar .ind i{display:block;height:11px;border-radius:3px}
+.statusbar .ind .sig{width:20px;border:1px solid var(--ink)}
+.statusbar .ind .bat{width:18px;background:var(--ink)}
+#app.ipad .statusbar{height:24px;padding:0 24px;font-size:12px}
+#app.ipad .statusbar .island{display:none}
+.safe-top{flex:none;height:env(safe-area-inset-top,0px)}
+.homebar{position:absolute;left:50%;bottom:7px;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:var(--ink);pointer-events:none;z-index:5}
+#app.ipad .homebar{display:none}
+
+/* ---------- screen scaffolding ---------- */
+.body{flex:1;min-height:0;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px 20px;display:flex;flex-direction:column;gap:12px}
+.scroll > *{flex:none}
+h1{font-size:30px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:700}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
+
+/* tab bar */
+.tabbar{flex:none;display:flex;background:var(--surface-alt);border-top:1px solid var(--line);padding:10px 8px 34px}
+#app.fit .tabbar{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);padding:0}
+.tab.on{color:var(--ink);font-weight:600}
+.tab .ico{width:24px;height:24px;border-radius:6px;border:1px solid var(--line-strong);background:var(--bg);position:relative}
+.tab.on .ico{background:var(--dark);border-color:var(--dark)}
+.badge{position:absolute;left:13px;top:-9px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--alert-line);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+/* herd list */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.campsel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px 16px;font-size:14px;font-weight:600}
+.search{position:relative}
+.search input{width:100%;height:40px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 16px;font-size:14px;-webkit-appearance:none;appearance:none;outline:none}
+.search input::placeholder{color:var(--line-strong)}
+.search input:focus{border-color:var(--line-strong)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:6px 12px;border-radius:15px;border:1px solid var(--line-strong);font-size:13px;font-weight:600;color:var(--dark);background:var(--bg)}
+.chip.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.sortrow{font-size:12px;color:var(--muted);padding:0}
+.list{display:flex;flex-direction:column;gap:10px}
+.erow{display:flex;gap:12px;align-items:center;padding:12px;width:100%}
+.erow.sel{box-shadow:inset 0 0 0 1.5px var(--dark);border-color:var(--dark)}
+.erow .det{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.erow .nm{font-size:15px;font-weight:600}
+.erow .tg{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.erow .steps{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.erow .steps b{font-size:22px;line-height:1.1}
+.erow .steps span{font-size:11px;color:var(--muted)}
+.avatar{width:40px;height:40px;flex:none}
+.pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:11px;font-size:11px;font-weight:600;border:1px solid var(--line-strong);color:var(--dark);background:var(--bg);white-space:nowrap}
+.pill.low{background:var(--alert-bg);border-color:var(--alert-line);color:var(--alert-text)}
+.pill.offline{background:var(--surface);border-style:dashed;color:var(--muted)}
+.empty{padding:36px 16px;text-align:center;color:var(--muted);font-size:14px;border:1px dashed var(--line);border-radius:var(--r)}
+.empty b{display:block;color:var(--ink);margin-bottom:4px}
+
+/* detail */
+.navbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding-top:4px}
+.navbar .back{width:88px;font-size:16px;font-weight:600;color:var(--dark);white-space:nowrap;padding:0}
+.navbar .ttl{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.navbar .ttl b{font-size:16px}
+.navbar .ttl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.navbar .acts{width:88px;display:flex;justify-content:flex-end}
+.iconbtn{width:24px;height:24px;border:1px solid var(--line-strong);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;color:var(--dark);padding:0}
+.banner{border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-text)}
+.banner b{font-size:14px} .banner span{font-size:12px}
+.banner.neutral{background:var(--surface);border:1px dashed var(--line-strong);color:var(--dark)}
+.banner.info{background:var(--surface-alt);border:1px solid var(--line);color:var(--dark)}
+.count .big{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.count .base{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.count .base span{font-size:14px;color:var(--muted)}
+.count .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.segc{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px}
+.segc button{flex:1;height:30px;border-radius:7px;font-size:13px;color:var(--dark);display:flex;align-items:center;justify-content:center;border:1px solid transparent}
+.segc button.on{background:var(--bg);border-color:var(--line-strong);font-weight:600;color:var(--ink)}
+.chart{padding:14px;display:flex;flex-direction:column;gap:8px}
+.chead{display:flex;align-items:center;justify-content:space-between}
+.chead b{font-size:13px;font-weight:600}
+.plot{width:100%;height:130px}
+.plot svg{display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--dark)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block;background:var(--bar)}
+.sw.dash{background:none;border:1px dashed var(--line-strong)}
+.sw.light{background:var(--bar);opacity:.45}
+.sw.rest{background:var(--line)} .sw.nodata{background:var(--night)}
+.sw.line{width:14px;height:0;border-top:1.5px dashed var(--dark);border-radius:0}
+.tiles{display:flex;gap:8px}
+.tile{flex:1;min-width:0;padding:12px;display:flex;flex-direction:column;gap:4px}
+.tile b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile span{font-size:11px}
+.collar{display:flex;align-items:center;gap:8px;padding:14px;width:100%}
+.collar .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.collar .tx b{font-size:13px;font-weight:600}
+.collar .tx span{font-size:12px;color:var(--muted)}
+.collar .chev{font-size:20px;color:var(--muted)}
+.stripcard{padding:14px;display:flex;flex-direction:column;gap:10px}
+.stripcard b{font-size:13px;font-weight:600}
+.strip{display:flex;gap:1px}
+.strip i{flex:1;height:18px;border-radius:2px;background:var(--line)}
+.strip i.active{background:var(--bar)} .strip i.nodata{background:var(--night)}
+.striplabels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+
+/* alerts */
+.hrow{display:flex;align-items:center;justify-content:space-between}
+.link{font-size:13px;font-weight:600;color:var(--dark);padding:0}
+.section{font-size:12px;font-weight:600;color:var(--muted)}
+.arow{display:flex;gap:12px;align-items:center;padding:14px;width:100%}
+.arow .aic{width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-text)}
+.arow .aic.ok{background:var(--surface);border-color:var(--line-strong);color:var(--muted)}
+.arow .atx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.arow .t1{display:flex;gap:8px;align-items:center}
+.arow .t1 b{flex:1;font-size:14px;font-weight:600}
+.arow .t1 span{font-size:11px;color:var(--muted);white-space:nowrap}
+.arow .t2{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.arow .t2 span{flex:1}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--alert-line);flex:none}
+
+/* settings */
+.group{display:flex;flex-direction:column;gap:6px}
+.rows{overflow:hidden}
+.srow{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;font-size:14px;width:100%}
+.srow + .srow{border-top:1px solid var(--line)}
+.srow .lbl{flex:1;display:flex;align-items:center;gap:8px;min-height:48px;padding:0}
+.srow .lbl > span:first-child{flex:1}
+.srow .val{font-size:13px;color:var(--muted);white-space:nowrap}
+.srow .chev{font-size:16px;color:var(--muted)}
+.toggle{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;padding:0;transition:background .15s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.toggle.on{background:var(--dark)} .toggle.on::after{left:20px}
+.note{font-size:11px;color:var(--muted);line-height:1.4}
+
+/* install */
+.install{align-items:center;padding-top:28px;gap:16px}
+.install .logo{width:80px;height:80px;border-radius:18px;background:#ededed;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.install h1{font-size:24px}
+.install > p{max-width:300px;font-size:14px}
+.install .steps{width:100%;padding:16px;display:flex;flex-direction:column;gap:16px}
+.install .steps b{font-size:16px}
+.step{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}
+.step .n{width:32px;height:32px;border-radius:16px;background:var(--dark);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
+.btn{width:100%;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+.btn.primary{background:var(--dark);color:#fff;border:1px solid var(--dark)}
+.btn.secondary{background:var(--bg);color:var(--dark);border:1px solid var(--line-strong)}
+.spacer{flex:1 1 auto!important;min-height:24px}
+.install .hint{font-size:12px;color:var(--muted);padding-bottom:20px}
+#app.wide .install{max-width:440px;margin:0 auto;width:100%}
+
+/* iPad split view */
+.split{flex:1;min-height:0;display:flex}
+.sidebar{width:340px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.sidebar .scroll{padding:16px 16px 20px}
+.pane{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px}
+.pane .detail{display:flex;flex-direction:column;gap:12px;max-width:900px}
+.pane-head{display:flex;align-items:center;gap:12px}
+.pane-head h2{flex:none}
+.pane-head .muted{flex:1}
+.empty-pane{height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:15px}
+
+/* sheet + toast */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);border-radius:16px 16px 0 0;width:100%;max-height:78%;overflow-y:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:0}
+#app.fit .sheet{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+#app.wide .scrim{align-items:center}
+#app.wide .sheet{width:420px;border-radius:16px;max-height:80%}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.sheet h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.sheet .desc{font-size:13px;color:var(--muted);margin-bottom:8px;line-height:1.4}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.opt small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.opt .chk{width:20px;text-align:right;color:var(--dark);font-weight:700}
+.opt.info{color:var(--ink)} .opt.info .v{color:var(--muted);font-size:14px;text-align:right}
+.sheet .btn{margin-top:14px}
+.toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:10px 14px;border-radius:10px;z-index:30;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span class="tb-title">Elephant step-count PWA · lo-fi prototype</span>
+  <span class="tb-group"><span class="tb-lbl">Preview</span>
+    <span class="seg" id="tb-device">
+      <button data-action="dev" data-device="iphone">iPhone</button>
+      <button data-action="dev" data-device="ipad">iPad</button>
+      <button data-action="dev" data-device="fit">Fit window</button>
+    </span>
+  </span>
+  <span class="tb-group"><span class="tb-lbl">Sim clock</span><b id="tb-clock">14:02</b>
+    <button class="tb-btn" data-action="clock" data-d="1">+1 h</button>
+    <button class="tb-btn" data-action="clock" data-d="0">Reset</button>
+  </span>
+  <span class="tb-group">
+    <button class="tb-btn" data-action="showInstall">Install guide</button>
+    <button class="tb-btn" data-action="resetProto">Reset prototype</button>
+  </span>
+</div>
+<div id="stage"><div id="device"></div></div>
+
+<script>
+/* =====================================================================
+   Elephant step-count PWA — low-fidelity working prototype
+   ---------------------------------------------------------------------
+   Structure:
+     1. Mock data        — buildHerd(): seeded generator, 30 days of hourly
+                           steps per collar. Swap this for a fetch later.
+     2. Rules engine     — metrics(e): evaluates the three draft alert rules
+                           (no movement / below baseline / collar offline)
+                           against the data at the simulated clock time.
+     3. Views            — pure functions returning HTML strings per screen.
+     4. App shell        — render(), event delegation, device preview.
+
+   Expected shape from the backend later (one object per collar):
+     { id, name, tag, collar, battery, signal, lastSync: ISO string,
+       days: { 'YYYY-MM-DD': [24 numbers | null] } }   // steps per clock hour
+   ===================================================================== */
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString('en-US');
+const pad = n => String(n).padStart(2, '0');
+const hhmm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const HOUR = 3600000, DAY = 86400000;
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const sameDay = (a, b) => dayKey(a) === dayKey(b);
+const sum = a => a.reduce((s, v) => s + (v || 0), 0);
+const mean = a => a.length ? sum(a) / a.length : null;
+const dMon = d => d.getDate() + ' ' + MO[d.getMonth()];
+function fmtDur(min){ min = Math.max(0, Math.round(min)); const h = Math.floor(min / 60), m = min % 60; if (h <= 0) return m + ' min'; return h + ' h' + (m ? ' ' + m + ' m' : ''); }
+function ago(min){ if (min < 1) return 'just now'; if (min < 60) return Math.round(min) + ' min ago'; const h = Math.floor(min / 60); if (h < 24) return h + ' h ago'; return Math.floor(h / 24) + ' d ago'; }
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- simulated clock ----------
+// Pinned at 14:02 today so the screens match the wireframe; the toolbar advances it.
+const SIM = { start: null, now: null };
+(function(){ const d = new Date(); d.setHours(14, 2, 0, 0); SIM.start = d; SIM.now = new Date(d); })();
+
+// ---------- 1. mock data ----------
+// Typical diurnal profile of a camp elephant, steps per clock hour (sums to ~9,500/day).
+const PROFILE = [120,90,70,50,40,60, 200,520,760,900,980,860, 620,560,700,820,760,520, 300,180,120,90,70,80];
+const ROSTER = [
+  { id:'01', level:1.05, scenario:'normal',  battery:78, signal:'good' },
+  { id:'02', level:1.20, scenario:'normal',  battery:64, signal:'good' },
+  { id:'03', level:0.95, scenario:'low',     battery:71, signal:'good' },   // low activity since 09:00
+  { id:'04', level:0.90, scenario:'normal',  battery:88, signal:'fair' },
+  { id:'05', level:1.00, scenario:'normal',  battery:55, signal:'good' },   // was low yesterday, recovered
+  { id:'06', level:0.85, scenario:'normal',  battery:93, signal:'good' },
+  { id:'07', level:1.00, scenario:'offline', battery:12, signal:'none', lastSyncAt:{ h:10, m:40 } }, // collar went quiet
+  { id:'08', level:1.10, scenario:'normal',  battery:47, signal:'fair' },
+  { id:'09', level:0.80, scenario:'normal',  battery:82, signal:'good' },
+  { id:'10', level:1.15, scenario:'normal',  battery:69, signal:'good' },
+  { id:'11', level:1.00, scenario:'nomove',  battery:60, signal:'good' },   // no steps since 08:00
+  { id:'12', level:0.95, scenario:'new',     battery:99, signal:'good', historyDays:2 }, // new collar, baseline building
+];
+function scenarioFactor(s, h){ if (s === 'low') return h >= 9 ? 0.35 : 1; if (s === 'nomove') return h >= 8 ? 0 : 1; return 1; }
+function buildHerd(){
+  const today = startOfDay(SIM.start);
+  return ROSTER.map((r, idx) => {
+    const rnd = mulberry32(1000 + idx * 7919);
+    const histDays = r.historyDays == null ? 30 : r.historyDays;
+    const days = {};
+    for (let d = 30; d >= 1; d--) {
+      const dayFactor = 0.82 + 0.36 * rnd(); // day-to-day variation (weather, work, rest days)
+      const arr = []; for (let h = 0; h < 24; h++) arr.push(Math.round(PROFILE[h] * r.level * dayFactor * (0.8 + 0.4 * rnd())));
+      if (d <= histDays) days[dayKey(addDays(today, -d))] = arr;
+    }
+    const t = []; for (let h = 0; h < 24; h++) t.push(Math.round(PROFILE[h] * r.level * (0.85 + 0.3 * rnd()) * scenarioFactor(r.scenario, h)));
+    days[dayKey(today)] = t;
+    return Object.assign({}, r, {
+      name: 'Elephant ' + r.id, tag: 'Tag #0' + r.id, collar: 'C-0' + r.id,
+      histDays, days,
+      lastStepOffsetMin: 1 + Math.floor(rnd() * 7),
+      syncOffsetMin: 1 + Math.floor(rnd() * 5),
+    });
+  });
+}
+const HERD = buildHerd();
+const getE = id => HERD.find(e => e.id === id);
+
+// Historical alerts (already read) so the "All" tab and grouping have something to show.
+function histAlerts(){
+  const y = startOfDay(addDays(SIM.now, -1)), y2 = startOfDay(addDays(SIM.now, -2));
+  const at = (d, h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+  return [
+    { id:'rec-05-y',  type:'recovered', eid:'05', time:at(y, 18, 30),  title:'Back to normal: Elephant 05', sub:'Activity within the 7-day average' },
+    { id:'low-05-y',  type:'low',       eid:'05', time:at(y, 13, 15),  title:'Low activity: Elephant 05',   sub:'44% below the 7-day average' },
+    { id:'rec-07-2d', type:'recovered', eid:'07', time:at(y2, 23, 40), title:'Back online: Elephant 07',    sub:'Collar synced again' },
+    { id:'off-07-2d', type:'offline',   eid:'07', time:at(y2, 21, 5),  title:'Collar offline: Elephant 07', sub:'No data for 3 h' },
+  ];
+}
+
+// ---------- persisted settings ----------
+const STORE_KEY = 'elephant-steps-proto-v1';
+const DEFAULTS = {
+  rules: { nomove:{ on:true, hours:2 }, baseline:{ on:true, pct:40 }, offline:{ on:true, hours:3 } },
+  push: true, quiet: 'off', lang: 'en', camp: 'Camp name',
+  read: ['rec-05-y','low-05-y','rec-07-2d','off-07-2d'], installed: false,
+};
+let S = JSON.parse(JSON.stringify(DEFAULTS));
+function load(){ try { const raw = localStorage.getItem(STORE_KEY); if (raw) { const p = JSON.parse(raw); S = Object.assign({}, S, p); S.rules = Object.assign({}, DEFAULTS.rules, p.rules || {}); } } catch (e) {} }
+function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+load();
+
+// ---------- UI state ----------
+const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+const ua = navigator.userAgent || '';
+const isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const isIOS = /iPhone|iPod/.test(ua) || isIPad;
+const U = {
+  tab: 'herd', detailOpen: false, selectedId: null,
+  filter: 'all', search: '', sort: 'attention', range: 'day', alertsTab: 'unread', tipIdx: null,
+  sheet: null, toast: null, showInstall: !standalone && !S.installed,
+  device: 'iphone', wide: false,
+};
+const SORT_LABEL = { attention:'needs attention', name:'name', most:'most steps', least:'fewest steps' };
+
+// ---------- 2. rules engine / metrics ----------
+let memo = new Map(), memoKey = '';
+function metrics(e){
+  const key = SIM.now.getTime() + JSON.stringify(S.rules);
+  if (key !== memoKey) { memo.clear(); memoKey = key; }
+  if (memo.has(e.id)) return memo.get(e.id);
+  const now = SIM.now, today = startOfDay(now);
+  const H = now.getHours(), hourNow = H + now.getMinutes() / 60;
+  const R = S.rules;
+
+  // last sync → "offline" rule
+  let lastSync;
+  if (e.lastSyncAt) { lastSync = new Date(today); lastSync.setHours(e.lastSyncAt.h, e.lastSyncAt.m, 0, 0); if (lastSync > now) lastSync = new Date(now - 60000); }
+  else lastSync = new Date(now - e.syncOffsetMin * 60000);
+  const sinceSyncMin = (now - lastSync) / 60000;
+  const offline = R.offline.on && sinceSyncMin >= R.offline.hours * 60;
+
+  // data is only known up to the last sync
+  const cutoff = lastSync < now ? lastSync : now;
+  const cutH = cutoff.getHours() + cutoff.getMinutes() / 60;
+  const full = e.days[dayKey(today)] || [];
+  const todaySeries = full.map((v, h) => h + 1 <= cutH ? v : (h < cutH ? Math.round(v * (cutH - h)) : null));
+  const stepsToday = sum(todaySeries);
+
+  // 7-day hourly average (needs 7 complete days)
+  let avg = null;
+  if (e.histDays >= 7) {
+    avg = [];
+    for (let h = 0; h < 24; h++) { let s = 0; for (let d = 1; d <= 7; d++) s += e.days[dayKey(addDays(today, -d))][h]; avg.push(s / 7); }
+  }
+  let avgCum = null, delta = null;
+  if (avg) { avgCum = 0; for (let h = 0; h < 24; h++) avgCum += h + 1 <= cutH ? avg[h] : (h < cutH ? avg[h] * (cutH - h) : 0); delta = avgCum > 0 ? (stepsToday - avgCum) / avgCum * 100 : null; }
+
+  // "below baseline" rule — first hour today where the cumulative count crossed the threshold
+  let belowAt = null;
+  if (avg && R.baseline.on) {
+    let ct = 0, ca = 0;
+    for (let h = 0; h < 24; h++) {
+      if (todaySeries[h] == null) break;
+      const whole = h + 1 <= cutH;
+      ct += todaySeries[h]; ca += whole ? avg[h] : avg[h] * (cutH - h);
+      if (ca >= 800 && ct < ca * (1 - R.baseline.pct / 100)) { belowAt = whole ? (() => { const x = new Date(today); x.setHours(h + 1, 0, 0, 0); return x; })() : new Date(cutoff); break; }
+    }
+  }
+  const belowNow = !!(avg && delta != null && avgCum >= 800 && delta <= -R.baseline.pct);
+
+  // "no movement" rule — time of the last recorded step
+  let lastIdx = -1; for (let h = 0; h < 24; h++) if (todaySeries[h] != null && todaySeries[h] > 0) lastIdx = h;
+  let lastStep = null;
+  if (lastIdx >= 0) { if (lastIdx + 1 <= cutH) { lastStep = new Date(today); lastStep.setHours(lastIdx + 1, 0, 0, 0); } else lastStep = new Date(cutoff - e.lastStepOffsetMin * 60000); }
+  const sinceStepMin = lastStep ? (now - lastStep) / 60000 : null;
+  const noMove = R.nomove.on && !offline && sinceStepMin != null && sinceStepMin >= R.nomove.hours * 60;
+
+  const status = offline ? 'offline' : (noMove || belowNow) ? 'low' : 'normal';
+
+  // alerts raised today
+  const alerts = [], dk = dayKey(today);
+  if (offline) alerts.push({ id:'off-' + e.id + '-' + dk, type:'offline', eid:e.id, time:new Date(lastSync.getTime() + R.offline.hours * HOUR), title:'Collar offline: ' + e.name, sub:'No data for ' + fmtDur(sinceSyncMin) });
+  if (noMove) alerts.push({ id:'nm-' + e.id + '-' + dk, type:'nomove', eid:e.id, time:new Date(lastStep.getTime() + R.nomove.hours * HOUR), title:'No movement: ' + e.name, sub:'No steps recorded since ' + hhmm(lastStep) });
+  else if (belowAt && belowNow) alerts.push({ id:'low-' + e.id + '-' + dk, type:'low', eid:e.id, time:belowAt, title:'Low activity: ' + e.name, sub:Math.round(-delta) + '% below the 7-day average' });
+
+  // last 24 clock hours (ending with the current hour) → active / resting / no data
+  const yesterday = e.days[dayKey(addDays(today, -1))];
+  const cells = [];
+  for (let i = 0; i < 24; i++) {
+    const hh = H - 23 + i; let v;
+    if (hh < 0) v = yesterday ? yesterday[hh + 24] : null; else v = todaySeries[hh];
+    let state = 'nodata';
+    if (v != null) { const frac = hh === H ? Math.max(0.15, hourNow - H) : 1; state = v >= 150 * frac ? 'active' : 'resting'; }
+    cells.push({ hour: (hh + 24) % 24, v, state });
+  }
+  // 2,400 steps ≈ one hour of continuous walking (≈40 steps/min) — assumption to confirm
+  const activeHours = sum(todaySeries.map(v => v == null ? 0 : Math.min(1, v / 2400)));
+  let longestRest = 0, run = 0; cells.forEach(c => { if (c.state === 'resting') { run++; longestRest = Math.max(longestRest, run); } else run = 0; });
+
+  // daily totals for week / month views
+  const dayTotal = d => { const arr = e.days[dayKey(addDays(today, -d))]; return arr ? sum(arr) : null; };
+  const mk = n => { const out = []; for (let d = n - 1; d >= 1; d--) { const dt = addDays(today, -d); out.push({ date: dt, total: dayTotal(d), today: false }); } out.push({ date: today, total: stepsToday, today: true, partial: true }); return out; };
+  const week = mk(7), month = mk(30);
+  const weekAvg = e.histDays >= 7 ? mean([1,2,3,4,5,6,7].map(dayTotal)) : null;
+  const monthAvg = e.histDays >= 30 ? mean(Array.from({ length: 30 }, (_, i) => dayTotal(i + 1))) : null;
+
+  let lastStepText = '—';
+  if (offline) lastStepText = 'offline';
+  else if (sinceStepMin != null) lastStepText = sinceStepMin < 60 ? Math.round(sinceStepMin) + ' min ago' : hhmm(lastStep);
+
+  const m = { lastSync, sinceSyncMin, offline, cutoff, todaySeries, stepsToday, avg, avgCum, delta, belowNow, lastStep, sinceStepMin, noMove, status, alerts, cells, activeHours, longestRest, week, month, weekAvg, monthAvg, lastStepText, hourNow };
+  memo.set(e.id, m);
+  return m;
+}
+function allAlerts(){
+  const list = []; HERD.forEach(e => list.push(...metrics(e).alerts)); list.push(...histAlerts());
+  return list.sort((a, b) => b.time - a.time);
+}
+const isRead = a => S.read.includes(a.id);
+const unreadCount = () => allAlerts().filter(a => !isRead(a)).length;
+function campUpdatedMin(){ let m = Infinity; HERD.forEach(e => { const x = metrics(e); if (!x.offline) m = Math.min(m, x.sinceSyncMin); }); return m === Infinity ? null : m; }
+
+// ---------- 3. views ----------
+function avatar(){ return '<svg class="avatar" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="var(--surface)" stroke="var(--line)"/><path d="M13 13l14 14M27 13L13 27" stroke="var(--line)" stroke-width="1.5"/></svg>'; }
+function pill(status){ const t = status === 'low' ? 'Low activity' : status === 'offline' ? 'Offline' : 'Normal'; return '<span class="pill ' + status + '">' + t + '</span>'; }
+function sparkline(m){
+  const vals = m.cells.map(c => c.v).filter(v => v != null); if (vals.length < 2) return '';
+  const max = Math.max(...vals, 1), n = vals.length;
+  const pts = vals.map((v, i) => (i / (n - 1) * 94 + 1).toFixed(1) + ',' + (13 - v / max * 12).toFixed(1)).join(' ');
+  return '<svg width="96" height="14" viewBox="0 0 96 14" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(--bar)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+}
+function tabBar(active){
+  const n = unreadCount();
+  const t = (id, label) => '<button class="tab' + (active === id ? ' on' : '') + '" data-action="tab" data-tab="' + id + '"><span class="ico">' + (id === 'alerts' && n ? '<span class="badge">' + n + '</span>' : '') + '</span>' + label + '</button>';
+  return '<nav class="tabbar">' + t('herd', 'Elephants') + t('alerts', 'Alerts') + t('settings', 'Settings') + '</nav>';
+}
+function segmented(items, cur, action, key){
+  return '<div class="segc">' + items.map(([v, l]) => '<button class="' + (cur === v ? 'on' : '') + '" data-action="' + action + '" data-' + key + '="' + v + '">' + l + '</button>').join('') + '</div>';
+}
+
+// --- herd list ---
+function visibleHerd(){
+  if (S.camp !== 'Camp name') return [];
+  const q = U.search.trim().toLowerCase();
+  let list = HERD.map(e => ({ e, m: metrics(e) }));
+  if (U.filter === 'attention') list = list.filter(x => x.m.status === 'low');
+  if (U.filter === 'offline') list = list.filter(x => x.m.status === 'offline');
+  if (q) list = list.filter(x => (x.e.name + ' ' + x.e.tag + ' ' + x.e.collar).toLowerCase().includes(q));
+  const sev = x => x.m.status === 'low' ? 0 : x.m.status === 'offline' ? 1 : 2;
+  list.sort((a, b) => {
+    if (U.sort === 'name') return a.e.name.localeCompare(b.e.name);
+    if (U.sort === 'most') return b.m.stepsToday - a.m.stepsToday;
+    if (U.sort === 'least') return a.m.stepsToday - b.m.stepsToday;
+    return sev(a) - sev(b) || (a.m.delta == null ? 0 : a.m.delta) - (b.m.delta == null ? 0 : b.m.delta) || a.e.name.localeCompare(b.e.name);
+  });
+  return list;
+}
+function chipsHTML(){
+  const all = S.camp === 'Camp name' ? HERD.map(e => metrics(e)) : [];
+  const c = { all: all.length, attention: all.filter(m => m.status === 'low').length, offline: all.filter(m => m.status === 'offline').length };
+  const chip = (k, l) => '<button class="chip' + (U.filter === k ? ' on' : '') + '" data-action="chip" data-filter="' + k + '">' + l + ' ' + c[k] + '</button>';
+  return chip('all', 'All') + chip('attention', 'Needs attention') + chip('offline', 'Offline');
+}
+function rowHTML(e, m){
+  const sel = U.wide && U.selectedId === e.id ? ' sel' : '';
+  let sub = e.tag;
+  if (m.status === 'offline') sub = e.tag + ' · last sync ' + ago(m.sinceSyncMin);
+  else if (e.histDays < 7) sub = e.tag + ' · baseline day ' + (e.histDays + 1) + ' of 7';
+  const steps = m.status === 'offline'
+    ? '<b>' + fmt(m.stepsToday) + '</b><span>as of ' + hhmm(m.lastSync) + '</span>'
+    : '<b>' + fmt(m.stepsToday) + '</b><span>steps today</span>' + sparkline(m);
+  return '<button class="erow card' + sel + '" data-action="open" data-eid="' + e.id + '">' + avatar() +
+    '<div class="det"><div class="nm">' + esc(e.name) + '</div><div class="tg muted">' + esc(sub) + '</div>' + pill(m.status) + '</div>' +
+    '<div class="steps">' + steps + '</div></button>';
+}
+function listHTML(){
+  const list = visibleHerd();
+  if (!list.length) {
+    if (S.camp !== 'Camp name') return '<div class="empty"><b>No collars in this camp yet</b>Add a collar to start collecting steps.</div>';
+    if (U.search.trim()) return '<div class="empty"><b>No match for “' + esc(U.search.trim()) + '”</b>Try a name, tag or collar number.</div>';
+    return '<div class="empty"><b>Nothing here</b>No elephants match this filter right now.</div>';
+  }
+  return list.map(x => rowHTML(x.e, x.m)).join('');
+}
+function herdScreen(){
+  const upd = campUpdatedMin();
+  return '<div class="scroll" data-scroll="herd">' +
+    '<div class="topbar"><button class="campsel" data-action="camp">' + esc(S.camp) + '<span class="caret">▾</span></button><span class="muted sm">Updated ' + (upd == null ? '—' : ago(upd)) + '</span></div>' +
+    '<h1>Elephants</h1>' +
+    '<div class="search"><input type="search" placeholder="Search by name or tag" value="' + esc(U.search) + '" data-input="search" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search"></div>' +
+    '<div class="chips" id="chips">' + chipsHTML() + '</div>' +
+    '<button class="sortrow" data-action="sort">Sorted by ' + SORT_LABEL[U.sort] + '<span class="caret">▾</span></button>' +
+    '<div class="list" id="herd-list">' + listHTML() + '</div></div>';
+}
+
+// --- detail ---
+function bannerHTML(e, m){
+  if (m.offline) return '<div class="banner neutral"><b>Collar offline</b><span>No data since ' + hhmm(m.lastSync) + ' (' + fmtDur(m.sinceSyncMin) + '). Battery was ' + e.battery + '% at the last sync.</span></div>';
+  if (m.noMove) return '<div class="banner"><b>No movement</b><span>No steps recorded since ' + hhmm(m.lastStep) + ' (' + fmtDur(m.sinceStepMin) + ').</span></div>';
+  if (m.belowNow) return '<div class="banner"><b>Low activity</b><span>Steps are ' + Math.round(-m.delta) + '% below the 7-day average for this time of day.</span></div>';
+  if (!m.avg) return '<div class="banner info"><b>Baseline building — day ' + (e.histDays + 1) + ' of 7</b><span>The 7-day comparison and low-activity alerts start once this collar has a week of data.</span></div>';
+  return '';
+}
+function compareText(m){
+  if (m.offline) return 'Compared to the same time on other days: ' + (m.delta == null ? '—' : (m.delta >= 0 ? '+' : '') + Math.round(m.delta) + '%');
+  if (!m.avg) return 'No 7-day average yet';
+  return '7-day average at this time: ' + fmt(m.avgCum) + ' (' + (m.delta >= 0 ? '+' : '') + Math.round(m.delta) + '%)';
+}
+function chartCard(e, m){
+  const r = U.range;
+  const title = r === 'day' ? 'Steps per hour' : 'Steps per day';
+  const range = r === 'day' ? 'Today' : r === 'week' ? 'Last 7 days' : 'Last 30 days';
+  let legend;
+  if (r === 'day') legend = '<span><i class="sw"></i>Today</span>' + (m.avg ? '<span><i class="sw dash"></i>7-day average</span>' : '');
+  else legend = '<span><i class="sw"></i>Daily total</span><span><i class="sw light"></i>Today so far</span>' + ((r === 'week' ? m.weekAvg : m.monthAvg) != null ? '<span><i class="sw line"></i>Average</span>' : '');
+  return '<div class="card chart"><div class="chead"><b>' + title + '</b><span class="muted sm">' + range + '</span></div>' +
+    '<div class="plot" data-chart="' + r + '" data-eid="' + e.id + '"></div><div class="legend">' + legend + '</div></div>';
+}
+function tilesHTML(e, m){
+  let t;
+  if (U.range === 'day') {
+    t = [[m.offline ? '—' : m.activeHours.toFixed(1) + ' h', 'Active time'], [m.longestRest ? m.longestRest + ' h' : '—', 'Longest rest'], [m.lastStepText, 'Last step']];
+  } else {
+    const arr = (U.range === 'week' ? m.week : m.month).filter(d => !d.today && d.total != null);
+    const av = mean(arr.map(d => d.total));
+    const low = arr.length ? arr.reduce((a, b) => a.total <= b.total ? a : b) : null;
+    const flagged = av == null ? 0 : arr.filter(d => d.total < av * (1 - S.rules.baseline.pct / 100)).length;
+    t = [[fmt(av), 'Daily average'], [low ? fmt(low.total) : '—', low ? 'Lowest · ' + WD[low.date.getDay()] + ' ' + dMon(low.date) : 'Lowest day'], [arr.length ? flagged + ' of ' + arr.length : '—', 'Days below baseline']];
+  }
+  return '<div class="tiles">' + t.map(([v, l]) => '<div class="card tile"><b>' + v + '</b><span class="muted">' + l + '</span></div>').join('') + '</div>';
+}
+function collarCard(e, m){
+  const line = m.offline ? 'Battery ' + e.battery + '% at last sync · Last sync ' + hhmm(m.lastSync) + ' · No signal'
+    : 'Battery ' + e.battery + '% · Synced ' + ago(m.sinceSyncMin) + ' · Signal ' + e.signal;
+  return '<button class="card collar" data-action="collar" data-eid="' + e.id + '"><div class="tx"><b>Collar ' + e.collar + '</b><span>' + line + '</span></div><span class="chev">›</span></button>';
+}
+function stripCard(e, m){
+  const first = m.cells[0], firstLabel = pad(first.hour) + ':00 yesterday';
+  return '<div class="card stripcard"><b>Active and resting, last 24 hours</b>' +
+    '<div class="strip">' + m.cells.map(c => '<i class="' + c.state + '" title="' + pad(c.hour) + ':00 · ' + (c.v == null ? 'no data' : fmt(c.v) + ' steps') + '"></i>').join('') + '</div>' +
+    '<div class="striplabels"><span>' + firstLabel + '</span><span>Now</span></div>' +
+    '<div class="legend"><span><i class="sw"></i>Active</span><span><i class="sw rest"></i>Resting</span><span><i class="sw nodata"></i>No data</span></div></div>';
+}
+function detailScreen(e, pane){
+  const m = metrics(e);
+  const head = pane
+    ? '<div class="pane-head"><h2>' + esc(e.name) + '</h2><span class="muted">' + esc(e.tag) + ' · Collar ' + e.collar + '</span><button class="iconbtn" data-action="more" data-eid="' + e.id + '" aria-label="More">···</button></div>'
+    : '<div class="navbar"><button class="back" data-action="back">‹ Elephants</button><div class="ttl"><b>' + esc(e.name) + '</b><span class="muted sm">' + esc(e.tag) + ' · Collar ' + e.collar + '</span></div><div class="acts"><button class="iconbtn" data-action="more" data-eid="' + e.id + '" aria-label="More">···</button></div></div>';
+  const count = '<div class="count"><div class="base"><span class="big">' + fmt(m.stepsToday) + '</span><span>' + (m.offline ? 'steps as of ' + hhmm(m.lastSync) : 'steps today') + '</span></div>' +
+    '<div class="sub">' + compareText(m) + ' · Updated ' + ago(m.sinceSyncMin) + '</div></div>';
+  const seg = segmented([['day', 'Day'], ['week', 'Week'], ['month', 'Month']], U.range, 'range', 'range');
+  return '<div class="' + (pane ? 'detail' : 'scroll detail') + '" data-scroll="detail-' + e.id + '">' + head + bannerHTML(e, m) + count + seg + chartCard(e, m) + tilesHTML(e, m) + collarCard(e, m) + stripCard(e, m) + '</div>';
+}
+
+// --- charts (drawn after render at the container's real width) ---
+function drawCharts(){
+  document.querySelectorAll('[data-chart]').forEach(el => {
+    const e = getE(el.dataset.eid); if (!e) return;
+    const m = metrics(e), W = Math.max(200, el.clientWidth || 330);
+    el.innerHTML = el.dataset.chart === 'day' ? hourChartSVG(e, m, W) : dayChartSVG(e, m, W, el.dataset.chart === 'week' ? 7 : 30);
+  });
+}
+function tooltip(W, cx, label){
+  const tw = label.length * 5.7 + 12, tx = Math.min(Math.max(0, cx - tw / 2), W - tw);
+  return '<rect x="' + tx + '" y="0" width="' + tw + '" height="16" rx="4" fill="var(--ink)"/><text x="' + (tx + 6) + '" y="11.5" font-size="10" fill="#fff">' + esc(label) + '</text>';
+}
+function hourChartSVG(e, m, W){
+  const Hh = 130, top = 14, ph = 100, ax = top + ph, slot = W / 24, bw = Math.max(3, slot * 0.68);
+  const vals = m.todaySeries, avg = m.avg;
+  const maxV = Math.max(1, ...vals.filter(v => v != null), ...(avg || [])) * 1.08;
+  const y = v => ax - v / maxV * ph;
+  let s = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" font-family="inherit">';
+  s += '<rect x="0" y="' + top + '" width="' + slot * 6 + '" height="' + ph + '" fill="var(--night)"/><rect x="' + slot * 18 + '" y="' + top + '" width="' + slot * 6 + '" height="' + ph + '" fill="var(--night)"/>';
+  s += '<text x="4" y="' + (top + 11) + '" font-size="10" fill="var(--line-strong)">Night</text><text x="' + (slot * 18 + 4) + '" y="' + (top + 11) + '" font-size="10" fill="var(--line-strong)">Night</text>';
+  for (let h = 0; h < 24; h++) {
+    const x = h * slot + (slot - bw) / 2;
+    if (avg) s += '<rect x="' + x.toFixed(1) + '" y="' + y(avg[h]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (ax - y(avg[h])).toFixed(1) + '" fill="none" stroke="var(--line-strong)" stroke-dasharray="2 2"/>';
+    if (vals[h] != null) { const hh = Math.max(1, ax - y(vals[h])); s += '<rect x="' + x.toFixed(1) + '" y="' + (ax - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="' + (U.tipIdx === h ? 'var(--ink)' : 'var(--bar)') + '"/>'; }
+    s += '<rect x="' + (h * slot).toFixed(1) + '" y="' + top + '" width="' + slot.toFixed(1) + '" height="' + ph + '" fill="transparent" data-action="tip" data-idx="' + h + '" style="cursor:pointer"/>';
+  }
+  s += '<line x1="0" x2="' + W + '" y1="' + ax + '" y2="' + ax + '" stroke="var(--line-strong)"/>';
+  if (m.offline) { const cx = (m.cutoff.getHours() + m.cutoff.getMinutes() / 60) * slot; s += '<line x1="' + cx + '" x2="' + cx + '" y1="' + top + '" y2="' + ax + '" stroke="var(--line-strong)" stroke-dasharray="3 3"/><text x="' + (cx + 4) + '" y="' + (top + 24) + '" font-size="10" fill="var(--muted)">Last sync</text>'; }
+  const nx = m.hourNow * slot;
+  s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + top + '" y2="' + ax + '" stroke="var(--dark)" stroke-width="1.5" opacity=".5"/><text x="' + (nx + 4) + '" y="' + (top + 11) + '" font-size="10" font-weight="600" fill="var(--dark)">Now</text>';
+  [0, 6, 12, 18, 24].forEach(h => { const anchor = h === 0 ? 'start' : h === 24 ? 'end' : 'middle'; s += '<text x="' + h * slot + '" y="' + (Hh - 3) + '" font-size="10" fill="var(--muted)" text-anchor="' + anchor + '">' + pad(h) + ':00</text>'; });
+  if (U.tipIdx != null && U.tipIdx < 24) { const h = U.tipIdx; s += tooltip(W, h * slot + slot / 2, pad(h) + ':00–' + pad(h + 1) + ':00 · ' + (vals[h] == null ? 'no data' : fmt(vals[h]) + ' steps') + (avg ? ' · avg ' + fmt(avg[h]) : '')); }
+  return s + '</svg>';
+}
+function dayChartSVG(e, m, W, n){
+  const Hh = 130, top = 14, ph = 100, ax = top + ph, slot = W / n, bw = n === 7 ? slot * 0.56 : slot * 0.62;
+  const days = n === 7 ? m.week : m.month, avgLine = n === 7 ? m.weekAvg : m.monthAvg;
+  const maxV = Math.max(1, ...days.map(d => d.total || 0), avgLine || 0) * 1.15;
+  const y = v => ax - v / maxV * ph;
+  let s = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" font-family="inherit">';
+  if (avgLine != null) { const ly = y(avgLine); s += '<line x1="0" x2="' + W + '" y1="' + ly + '" y2="' + ly + '" stroke="var(--dark)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="' + (W - 2) + '" y="' + (ly - 3) + '" font-size="9" font-weight="600" fill="var(--dark)" text-anchor="end" paint-order="stroke" stroke="#fff" stroke-width="3">avg ' + fmt(avgLine) + '</text>'; }
+  days.forEach((d, i) => {
+    const x = i * slot + (slot - bw) / 2;
+    if (d.total == null) { s += '<line x1="' + x + '" x2="' + (x + bw) + '" y1="' + (ax - 1) + '" y2="' + (ax - 1) + '" stroke="var(--line)" stroke-dasharray="2 2"/>'; }
+    else {
+      const hh = Math.max(1, ax - y(d.total));
+      s += '<rect x="' + x.toFixed(1) + '" y="' + (ax - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="' + (U.tipIdx === i ? 'var(--ink)' : 'var(--bar)') + '"' + (d.today ? ' opacity=".45" stroke="var(--line-strong)" stroke-dasharray="2 2"' : '') + '/>';
+      if (n === 7) {
+        const inside = !d.today && hh > 24;
+        s += '<text x="' + (x + bw / 2) + '" y="' + (inside ? ax - hh + 11 : ax - hh - 3).toFixed(1) + '" font-size="9" fill="' + (inside ? '#fff' : 'var(--muted)') + '" text-anchor="middle">' + fmt(d.total) + '</text>';
+      }
+    }
+    s += '<rect x="' + (i * slot).toFixed(1) + '" y="' + top + '" width="' + slot.toFixed(1) + '" height="' + ph + '" fill="transparent" data-action="tip" data-idx="' + i + '" style="cursor:pointer"/>';
+  });
+  s += '<line x1="0" x2="' + W + '" y1="' + ax + '" y2="' + ax + '" stroke="var(--line-strong)"/>';
+  days.forEach((d, i) => {
+    let label = null;
+    if (n === 7) label = d.today ? 'Today' : WD[d.date.getDay()];
+    else if ((n - 1 - i) % 7 === 0) label = d.today ? 'Today' : dMon(d.date);
+    if (label) {
+      const anchor = n === 30 ? (i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle') : 'middle';
+      const lx = anchor === 'start' ? 0 : anchor === 'end' ? W : i * slot + slot / 2;
+      s += '<text x="' + lx + '" y="' + (Hh - 3) + '" font-size="10" fill="var(--muted)" text-anchor="' + anchor + '">' + label + '</text>';
+    }
+  });
+  if (U.tipIdx != null && U.tipIdx < n) { const d = days[U.tipIdx]; s += tooltip(W, U.tipIdx * slot + slot / 2, (d.today ? 'Today so far' : WD[d.date.getDay()] + ' ' + dMon(d.date)) + ' · ' + (d.total == null ? 'no data' : fmt(d.total) + ' steps')); }
+  return s + '</svg>';
+}
+
+// --- alerts ---
+function alertRow(a){
+  const read = isRead(a), ok = a.type === 'recovered';
+  const t = sameDay(a.time, SIM.now) || sameDay(a.time, addDays(SIM.now, -1)) ? hhmm(a.time) : dMon(a.time);
+  return '<button class="card arow" data-action="alert" data-id="' + a.id + '" data-eid="' + a.eid + '"><span class="aic' + (ok ? ' ok' : '') + '">' + (ok ? '✓' : '!') + '</span>' +
+    '<div class="atx"><div class="t1"><b>' + esc(a.title) + '</b><span>' + t + '</span></div><div class="t2"><span>' + esc(a.sub) + '</span>' + (read ? '' : '<i class="dot"></i>') + '</div></div></button>';
+}
+function alertsScreen(){
+  const all = allAlerts(), unread = all.filter(a => !isRead(a));
+  const shown = U.alertsTab === 'unread' ? unread : all;
+  const groups = [['Today', []], ['Yesterday', []], ['Earlier', []]];
+  shown.forEach(a => { const g = sameDay(a.time, SIM.now) ? 0 : sameDay(a.time, addDays(SIM.now, -1)) ? 1 : 2; groups[g][1].push(a); });
+  let body = groups.filter(g => g[1].length).map(g => '<div class="section">' + g[0] + '</div>' + g[1].map(alertRow).join('')).join('');
+  if (!shown.length) body = '<div class="empty"><b>' + (U.alertsTab === 'unread' ? 'No unread alerts' : 'No alerts yet') + '</b>' + (U.alertsTab === 'unread' ? 'Everything flagged has been seen.' : 'Alerts appear here when a rule fires.') + '</div>';
+  return '<div class="scroll" data-scroll="alerts"><div class="hrow"><h1>Alerts</h1>' + (unread.length ? '<button class="link" data-action="markAllRead">Mark all read</button>' : '') + '</div>' +
+    segmented([['unread', 'Unread (' + unread.length + ')'], ['all', 'All']], U.alertsTab, 'alertsTab', 'tab') + body + '</div>';
+}
+
+// --- settings ---
+function ruleRow(key, label, valueText){
+  const r = S.rules[key];
+  return '<div class="srow"><button class="lbl" data-action="ruleThreshold" data-rule="' + key + '"><span>' + label + '</span><span class="val">' + (r.on ? valueText : 'Off') + '</span></button>' +
+    '<button class="toggle' + (r.on ? ' on' : '') + '" data-action="toggleRule" data-rule="' + key + '" role="switch" aria-checked="' + r.on + '" aria-label="' + label + '"></button></div>';
+}
+function valueRow(label, value, action, extra){
+  return '<button class="srow" data-action="' + action + '"' + (extra || '') + '><span class="lbl"><span>' + label + '</span>' + (value ? '<span class="val">' + esc(value) + '</span>' : '') + '</span><span class="chev">›</span></button>';
+}
+function settingsScreen(){
+  const R = S.rules;
+  return '<div class="scroll" data-scroll="settings"><h1>Settings</h1>' +
+    '<div class="group"><div class="section">Camp</div><div class="card rows">' + valueRow('Camp', S.camp, 'camp') + '</div></div>' +
+    '<div class="group"><div class="section">Alert rules</div><div class="card rows">' +
+      ruleRow('nomove', 'No movement', 'after ' + R.nomove.hours + ' h') +
+      ruleRow('baseline', 'Below baseline', R.baseline.pct + '% below average') +
+      ruleRow('offline', 'Collar offline', 'after ' + R.offline.hours + ' h') +
+    '</div><p class="note">Draft thresholds — to be confirmed with the NEI vets. Tap a rule to change its threshold.</p></div>' +
+    '<div class="group"><div class="section">Notifications</div><div class="card rows">' +
+      '<div class="srow"><span class="lbl"><span>Push notifications</span></span><button class="toggle' + (S.push ? ' on' : '') + '" data-action="togglePush" role="switch" aria-checked="' + S.push + '" aria-label="Push notifications"></button></div>' +
+      valueRow('Quiet hours', S.quiet === 'off' ? 'Off' : S.quiet, 'quiet') +
+    '</div></div>' +
+    '<div class="group"><div class="section">General</div><div class="card rows">' +
+      valueRow('Language', S.lang === 'en' ? 'English' : 'ไทย', 'language') +
+      valueRow('Install on Home Screen', '', 'showInstall') +
+      valueRow('About this prototype', '', 'about') +
+    '</div></div>' +
+    '<p class="note">Push alerts on iPhone and iPad only work after the app is added to the Home Screen (iOS 16.4 or later).</p></div>';
+}
+
+// --- install guide ---
+function installScreen(){
+  const hint = isIPad ? 'Share button is next to the address bar ▲' : isIOS ? 'Share button is in the Safari toolbar ▼' : 'Not on iOS? Use the browser menu → “Install app” or “Add to Home screen”.';
+  return '<div class="scroll install" data-scroll="install">' +
+    '<div class="logo">Logo</div><h1>Step Monitor</h1>' +
+    '<p class="muted center">Add this app to your Home Screen to open it like a normal app and receive alerts.</p>' +
+    '<div class="card steps"><b>Add to your Home Screen</b>' +
+      '<div class="step"><span class="n">1</span><span>Tap the Share button</span></div>' +
+      '<div class="step"><span class="n">2</span><span>Choose “Add to Home Screen”</span></div>' +
+      '<div class="step"><span class="n">3</span><span>Open the app from your Home Screen</span></div></div>' +
+    '<button class="btn primary" data-action="installDone">I’ve added it, continue</button>' +
+    '<button class="btn secondary" data-action="installSkip">Continue in browser</button>' +
+    '<div class="spacer"></div><p class="hint center">' + hint + '</p></div>';
+}
+
+// --- sheet + toast ---
+function sheetHTML(){
+  const sh = U.sheet; if (!sh) return '';
+  const items = sh.items.map(it => {
+    if (it.info) return '<div class="opt info"><span>' + esc(it.label) + '</span><span class="v">' + esc(it.value) + '</span></div>';
+    const data = Object.keys(it.data || {}).map(k => ' data-' + k + '="' + esc(it.data[k]) + '"').join('');
+    return '<button class="opt" data-action="' + it.action + '"' + data + '><span>' + esc(it.label) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span><span class="chk">' + (it.selected ? '✓' : '') + '</span></button>';
+  }).join('');
+  return '<div class="scrim" data-action="sheetClose"><div class="sheet" role="dialog" aria-label="' + esc(sh.title) + '"><div class="grab"></div><h3>' + esc(sh.title) + '</h3>' +
+    (sh.desc ? '<p class="desc">' + esc(sh.desc) + '</p>' : '') + items + (sh.note ? '<p class="note" style="margin-top:10px">' + esc(sh.note) + '</p>' : '') +
+    '<button class="btn secondary" data-action="sheetClose">Close</button></div></div>';
+}
+const toastHTML = () => U.toast ? '<div class="toast">' + esc(U.toast) + '</div>' : '';
+let toastTimer = null;
+function toast(msg){ U.toast = msg; clearTimeout(toastTimer); const old = $('.toast'); if (old) old.remove(); $('#app').insertAdjacentHTML('beforeend', toastHTML()); toastTimer = setTimeout(() => { U.toast = null; const t = $('.toast'); if (t) t.remove(); }, 2200); }
+
+// ---------- 4. app shell ----------
+function frameChrome(inner){
+  const framed = U.device !== 'fit';
+  const sb = framed
+    ? '<div class="statusbar"><span>' + hhmm(SIM.now) + '</span>' + (U.device === 'iphone' ? '<span class="island"></span>' : '') + '<span class="ind"><i class="sig"></i><i class="bat"></i></span></div>'
+    : '<div class="safe-top"></div>';
+  return '<div id="app" class="' + U.device + (U.wide ? ' wide' : '') + (framed ? ' framed' : '') + '">' + sb + '<div class="body">' + inner + '</div>' + (framed ? '<div class="homebar"></div>' : '') + sheetHTML() + toastHTML() + '</div>';
+}
+function phoneLayout(){
+  let screen;
+  if (U.detailOpen && U.selectedId) screen = detailScreen(getE(U.selectedId), false);
+  else screen = U.tab === 'herd' ? herdScreen() : U.tab === 'alerts' ? alertsScreen() : settingsScreen();
+  return '<div class="screen">' + screen + tabBar(U.tab) + '</div>';
+}
+function splitLayout(){
+  const side = U.tab === 'herd' ? herdScreen() : U.tab === 'alerts' ? alertsScreen() : settingsScreen();
+  const e = U.selectedId ? getE(U.selectedId) : null;
+  const pane = e ? detailScreen(e, true) : '<div class="empty-pane">Select an elephant to see its steps</div>';
+  return '<div class="split"><aside class="sidebar">' + side + tabBar(U.tab) + '</aside><section class="pane" data-scroll="pane">' + pane + '</section></div>';
+}
+function render(){
+  const dev = $('#device');
+  const scrolls = {}; dev.querySelectorAll('[data-scroll]').forEach(el => { scrolls[el.dataset.scroll] = el.scrollTop; });
+  const focusSearch = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.input === 'search';
+  const inner = U.showInstall ? '<div class="screen">' + installScreen() + '</div>' : U.wide ? splitLayout() : phoneLayout();
+  dev.innerHTML = frameChrome(inner);
+  dev.querySelectorAll('[data-scroll]').forEach(el => { if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll]; });
+  if (focusSearch) { const i = $('[data-input="search"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  drawCharts();
+  renderToolbar();
+}
+function renderToolbar(){
+  document.querySelectorAll('#tb-device button').forEach(b => b.classList.toggle('on', b.dataset.device === U.device));
+  $('#tb-clock').textContent = hhmm(SIM.now);
+}
+function layoutStage(){
+  const dev = $('#device'), stage = $('#stage');
+  dev.className = 'frame-' + U.device;
+  if (U.device === 'fit') { dev.style.transform = ''; U.wide = stage.clientWidth >= 768; }
+  else {
+    const fw = U.device === 'iphone' ? 410 : 1208, fh = U.device === 'iphone' ? 864 : 848;
+    const sc = Math.min(1, (stage.clientWidth - 24) / fw, (stage.clientHeight - 24) / fh);
+    dev.style.transform = 'scale(' + sc.toFixed(3) + ')';
+    U.wide = U.device === 'ipad';
+  }
+  if (U.wide && !U.selectedId) U.selectedId = '03';
+}
+
+// sheets
+function openSheet(sh){ U.sheet = sh; render(); }
+const pick = (key, val, label, selected, sub) => ({ label, sub, selected, action: 'pick', data: { key, val } });
+function sheetFor(kind, eid){
+  const R = S.rules;
+  switch (kind) {
+    case 'camp': return { title: 'Camp', items: [pick('camp', 'Camp name', 'Camp name', S.camp === 'Camp name', '12 collars · placeholder name'), pick('camp', 'Second camp', 'Second camp', S.camp === 'Second camp', 'No collars yet · placeholder')], note: 'Camps and their names come from NEI; placeholders for now.' };
+    case 'sort': return { title: 'Sort elephants by', items: Object.keys(SORT_LABEL).map(k => pick('sort', k, SORT_LABEL[k][0].toUpperCase() + SORT_LABEL[k].slice(1), U.sort === k)) };
+    case 'nomove': return { title: 'No movement', desc: 'Alert when a collar records no steps for this long. Night-time resting may need a longer window — to confirm with the vets.', items: [1, 2, 3, 4, 6].map(h => pick('rule-nomove', h, 'After ' + h + ' h', R.nomove.hours === h)) };
+    case 'baseline': return { title: 'Below baseline', desc: 'Alert when steps so far today fall this far below the collar’s own 7-day average for the same time of day. Needs a week of data per collar.', items: [30, 40, 50, 60].map(p => pick('rule-baseline', p, p + '% below average', R.baseline.pct === p)) };
+    case 'offline': return { title: 'Collar offline', desc: 'Alert when a collar has not synced for this long.', items: [2, 3, 4, 6, 12].map(h => pick('rule-offline', h, 'After ' + h + ' h', R.offline.hours === h)) };
+    case 'quiet': return { title: 'Quiet hours', desc: 'Pauses push notifications. Alerts still appear in the app.', items: ['off', '22:00–06:00', '23:00–05:00'].map(v => pick('quiet', v, v === 'off' ? 'Off' : v, S.quiet === v)) };
+    case 'language': return { title: 'Language', items: [pick('lang', 'en', 'English', S.lang === 'en'), pick('lang', 'th', 'ไทย', S.lang === 'th', 'Placeholder — strings not translated yet')] };
+    case 'more': { const e = getE(eid); return { title: e.name, items: [{ label: 'Mark as checked', sub: 'Clears this elephant’s unread alerts', action: 'checked', data: { eid } }, { label: 'Add a note', sub: 'Not in this prototype', action: 'noop', data: { msg: 'Notes are not wired yet' } }, { label: 'Collar details', action: 'collar', data: { eid } }] }; }
+    case 'collar': { const e = getE(eid), m = metrics(e); return { title: 'Collar ' + e.collar, items: [
+      { info: true, label: 'Elephant', value: e.name + ' · ' + e.tag },
+      { info: true, label: 'Battery', value: e.battery + '%' + (m.offline ? ' at last sync' : ' · ≈ ' + Math.max(1, Math.round(e.battery / 7)) + ' days left') },
+      { info: true, label: 'Last sync', value: hhmm(m.lastSync) + ' (' + ago(m.sinceSyncMin) + ')' },
+      { info: true, label: 'Signal', value: m.offline ? 'none' : e.signal },
+      { info: true, label: 'Firmware', value: 'v0.1 (placeholder)' },
+      { info: true, label: 'Data', value: 'Steps summed per clock hour' },
+    ], note: 'Battery estimate is a placeholder until we know the collar’s real drain.' }; }
+    case 'about': return { title: 'About this prototype', items: [
+      { info: true, label: 'Data', value: 'Mock, generated in the browser' },
+      { info: true, label: 'Clock', value: 'Simulated (toolbar on desktop)' },
+      { info: true, label: 'Wired', value: 'Navigation, search, filters, sort, ranges, alert rules, read state, settings' },
+      { info: true, label: 'Not wired', value: 'Real sync, push delivery, sign-in, Thai strings, notes' },
+    ], note: 'Settings and read state are saved in this browser only.' };
+  }
+}
+
+// actions
+function openDetail(id){ U.selectedId = id; U.tipIdx = null; if (!U.wide) U.detailOpen = true; render(); }
+function act(d, el){
+  switch (d.action) {
+    // navigation
+    case 'tab': U.tab = d.tab; U.detailOpen = false; U.sheet = null; render(); break;
+    case 'open': openDetail(d.eid); break;
+    case 'back': U.detailOpen = false; render(); break;
+    case 'chip': U.filter = d.filter; render(); break;
+    case 'sort': openSheet(sheetFor('sort')); break;
+    case 'camp': openSheet(sheetFor('camp')); break;
+    case 'range': U.range = d.range; U.tipIdx = null; render(); break;
+    case 'tip': U.tipIdx = U.tipIdx === +d.idx ? null : +d.idx; drawCharts(); break;
+    case 'alertsTab': U.alertsTab = d.tab; render(); break;
+    case 'alert': if (!S.read.includes(d.id)) { S.read.push(d.id); save(); } openDetail(d.eid); break;
+    case 'markAllRead': allAlerts().forEach(a => { if (!S.read.includes(a.id)) S.read.push(a.id); }); save(); render(); toast('All alerts marked read'); break;
+    case 'more': openSheet(sheetFor('more', d.eid)); break;
+    case 'collar': openSheet(sheetFor('collar', d.eid)); break;
+    case 'about': openSheet(sheetFor('about')); break;
+    case 'checked': { allAlerts().filter(a => a.eid === d.eid && !S.read.includes(a.id)).forEach(a => S.read.push(a.id)); save(); U.sheet = null; render(); toast('Marked as checked · ' + hhmm(SIM.now)); break; }
+    case 'noop': U.sheet = null; render(); toast(d.msg || 'Not in this prototype'); break;
+    // settings
+    case 'toggleRule': S.rules[d.rule].on = !S.rules[d.rule].on; save(); render(); break;
+    case 'ruleThreshold': openSheet(sheetFor(d.rule)); break;
+    case 'togglePush': S.push = !S.push; save(); render(); toast(S.push ? 'Push on (simulated in this prototype)' : 'Push off'); break;
+    case 'quiet': openSheet(sheetFor('quiet')); break;
+    case 'language': openSheet(sheetFor('language')); break;
+    case 'pick': {
+      const v = d.val;
+      if (d.key === 'camp') { S.camp = v; U.selectedId = v === 'Camp name' ? U.selectedId : null; }
+      else if (d.key === 'sort') U.sort = v;
+      else if (d.key === 'rule-nomove') S.rules.nomove.hours = +v;
+      else if (d.key === 'rule-baseline') S.rules.baseline.pct = +v;
+      else if (d.key === 'rule-offline') S.rules.offline.hours = +v;
+      else if (d.key === 'quiet') S.quiet = v;
+      else if (d.key === 'lang') S.lang = v;
+      save(); U.sheet = null; render(); break;
+    }
+    case 'sheetClose': U.sheet = null; render(); break;
+    // install guide
+    case 'showInstall': U.showInstall = true; U.sheet = null; render(); break;
+    case 'installDone': S.installed = true; save(); U.showInstall = false; render(); break;
+    case 'installSkip': U.showInstall = false; render(); break;
+    // prototype toolbar
+    case 'dev': U.device = d.device; layoutStage(); render(); break;
+    case 'clock': {
+      if (d.d === '0') SIM.now = new Date(SIM.start);
+      else if (SIM.now.getHours() >= 23) { toast('End of the simulated day — reset the clock'); break; }
+      else SIM.now = new Date(SIM.now.getTime() + HOUR);
+      U.tipIdx = null; render(); break;
+    }
+    case 'resetProto': try { localStorage.removeItem(STORE_KEY); } catch (e) {} S = JSON.parse(JSON.stringify(DEFAULTS)); SIM.now = new Date(SIM.start); U.showInstall = !standalone; U.filter = 'all'; U.search = ''; U.sort = 'attention'; U.range = 'day'; U.alertsTab = 'unread'; U.sheet = null; U.detailOpen = false; render(); toast('Prototype reset'); break;
+  }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]'); if (!el) return;
+  if (el.classList.contains('scrim') && e.target !== el) return; // taps inside the sheet
+  act(el.dataset, el);
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.input === 'search') { U.search = e.target.value; const l = $('#herd-list'); if (l) l.innerHTML = listHTML(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.input === 'search') e.target.blur(); if (e.key === 'Escape' && U.sheet) { U.sheet = null; render(); } });
+
+// boot
+(function boot(){
+  const small = window.innerWidth < 640;
+  if (standalone || small) { document.body.classList.add('notoolbar'); U.device = 'fit'; }
+  layoutStage(); render();
+  let lastWide = U.wide, lastW = window.innerWidth;
+  window.addEventListener('resize', () => {
+    layoutStage();
+    if (U.wide !== lastWide || Math.abs(window.innerWidth - lastW) > 40) { lastWide = U.wide; lastW = window.innerWidth; render(); }
+    else drawCharts();
+  });
+})();
+</script>
+</body>
+</html>

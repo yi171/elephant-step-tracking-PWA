@@ -1,0 +1,173 @@
+# Vet PWA — product spec (step count)
+
+Status: v0.2 · Dec 2026 · derived from the Figma wireframe (`docs/reference/figma/`) and the working lo-fi prototype (`docs/reference/lofi-prototype.html`).
+Names, numbers and the camp name are placeholders. Items marked **[confirm]** are draft decisions waiting for the NEI vets.
+
+---
+
+## 1. Why
+
+At NEI, elephants and mahouts sleep in separate places, so nobody watches the elephants overnight. Vets have no baseline for normal activity and rest, and early signs of illness (unusual lying down, restlessness, not moving) go unrecorded. A neck collar counts steps; this app lets a vet see each elephant's steps against its own normal and get alerted when something looks off.
+
+## 2. Users and devices
+
+- NEI veterinarians (primary). Mahouts may get read-only access later **[confirm]**.
+- iPhone first, iPad second. Installed to the Home Screen and run in standalone mode. iOS web push needs iOS 16.4+ and an installed app.
+- Often on weak mobile data in the field: the app must open fast and show the last data it has when offline.
+
+## 3. Screens
+
+Reference images are in `docs/reference/figma/`. The prototype implements all of them; open the HTML file in a browser to click through.
+
+### 3.1 Install guide (`1-install-guide.png`)
+- Shown on first open in a browser tab (not in standalone mode). Skipped automatically when launched from the Home Screen.
+- Three numbered steps: tap Share → "Add to Home Screen" → open from the Home Screen. The hint at the bottom points at where the Share button is (bottom toolbar on iPhone, top bar on iPad); on non-iOS browsers, explain the browser's own install option.
+- Buttons: "I've added it, continue" (primary) and "Continue in browser" (secondary). Re-openable from Settings.
+
+### 3.2 Herd list (`2-herd-list.png`) — start screen
+- Top bar: camp selector (sheet) and "Updated N min ago" (most recent sync across the camp's collars).
+- Title "Elephants", search field (name, tag or collar ID, live filtering).
+- Filter chips with live counts: All · Needs attention · Offline.
+- Sort control: needs attention (default) · name · most steps · fewest steps. "Needs attention" order: low activity first (largest shortfall first), then offline, then normal; ties by name.
+- Elephant row: avatar placeholder, name, tag (plus "last sync 3 h ago" when offline, plus "baseline day N of 7" for a new collar), status pill, steps today (large), "steps today" label, and a 24-hour sparkline. An offline row shows the steps as of the last sync and "as of HH:MM" instead of the sparkline.
+- Empty states: no match for the search; no elephants for the filter; camp with no collars.
+
+### 3.3 Elephant detail (`3-elephant-detail.png`)
+- Nav bar: back ("‹ Elephants"), name, "Tag · Collar ID", and a "···" menu (Mark as checked, Collar details).
+- Status banner (only one, in this priority): Collar offline (neutral, dashed) → No movement (alert) → Low activity (alert) → Baseline building, day N of 7 (info) → none.
+- Steps today, large, with "7-day average at this time: X (±N%)" and "Updated N min ago". Offline: "steps as of HH:MM".
+- Segmented control Day / Week / Month.
+  - **Day:** steps per clock hour 00–24, today as solid bars, the 7-day hourly average as dashed outline bars, night (18:00–06:00) shaded, a "Now" line. Tap a bar to show its value and the average. Offline: a dashed "Last sync" line; no bars after it.
+  - **Week:** daily totals for the last 6 days plus today so far (lighter), a dashed average line, value labels.
+  - **Month:** same for the last 30 days; date labels weekly.
+- Stat tiles (3). Day: Active time, Longest rest, Last step. Week/Month: Daily average, Lowest day, Days below baseline.
+- Collar card: "Collar ID · Battery N% · Synced N min ago · Signal good" → Collar details sheet (battery, last sync, signal, firmware).
+- Active and resting, last 24 hours: 24 cells ending with the current hour; active / resting / no data; labels "HH:00 yesterday" … "Now".
+
+### 3.4 Alerts (`4-alerts.png`)
+- Title, "Mark all read", segmented Unread (n) / All.
+- Grouped Today / Yesterday / Earlier. Row: icon (! for alerts, ✓ for recoveries), title "Low activity: Elephant 03", detail ("43% below the 7-day average"), time, unread dot.
+- Tapping a row marks it read and opens the elephant. The tab-bar badge shows the unread count.
+
+### 3.5 Settings (`5-settings.png`)
+- Camp (sheet). Alert rules: the three rules from §5, each with a switch and a tappable threshold (sheet with options). Notifications: push on/off, quiet hours. General: language (English; Thai placeholder **[confirm]**), install guide, about.
+- Footnote: push on iPhone/iPad needs the app on the Home Screen.
+
+### 3.6 iPad split view (`6-ipad-split-view.png`)
+- At ≥ 768 px wide: a 340 px sidebar (the herd list, or Alerts/Settings when that tab is active, with the tab bar at its bottom) beside a detail pane that always shows the selected elephant. The selected row is outlined. The first elephant needing attention is selected by default.
+
+### 3.7 Shared components (`7-components.png`)
+Status pill (Normal / Low activity / Offline), Elephant row (3 states), Tab bar (3 states, alert badge), Filter chips, Alert row (unread / read), Settings row (value / toggle), Stat tile, Button (primary / secondary).
+
+### 3.8 Design tokens (Figma variables)
+
+| Token | Hex | Use |
+|---|---|---|
+| `ink` | `#222222` | primary text |
+| `dark` | `#444444` | primary buttons, active tab, selected chip |
+| `muted` | `#777777` | secondary text |
+| `line-strong` | `#9a9a9a` | outlines, dashed average bars, axis |
+| `line` | `#d0d0d0` | card borders, dividers, resting cells |
+| `bar` | `#8a8a8a` | chart bars, active cells |
+| `night` | `#f1f1f1` | night shading, no-data cells |
+| `surface` | `#f4f4f4` | search field, segmented control, offline pill |
+| `surface-alt` | `#fafafa` | tab bar |
+| `bg` | `#ffffff` | page and cards |
+| `alert-bg` | `#ffe8d6` | low-activity pill and banner |
+| `alert-line` | `#e8590c` | alert borders, badge, unread dot |
+| `alert-text` | `#b34700` | alert text |
+
+Radii: cards 12, banners 10, segmented 9/7, pills 11, buttons 12, chips 15. Spacing: 16 px page padding, 10–12 px between cards.
+
+## 4. Data model
+
+All times are ISO 8601 UTC on the wire. Step data is bucketed by clock hour in **Asia/Bangkok** time.
+
+```ts
+type Status = "normal" | "low" | "offline";
+type Signal = "good" | "fair" | "none";
+
+interface Camp { id: string; name: string; collarCount: number }
+
+interface Elephant {
+  id: string;            // "03"
+  name: string;          // "Elephant 03"
+  tag: string;           // "Tag #003"
+  campId: string;
+  collar: { id: string; battery: number; signal: Signal; lastSyncAt: string; firmware: string };
+  firstDataDate: string; // YYYY-MM-DD, camp date of the first full day of data
+}
+
+// What the collar pipeline will eventually write: steps per clock hour, camp time.
+// null = no data for that hour (collar offline or not yet synced).
+interface DaySteps { elephantId: string; date: string /* YYYY-MM-DD */; hours: (number | null)[] /* length 24 */ }
+
+interface RuleSettings {
+  noMovement:    { enabled: boolean; hours: number };   // default true, 2
+  belowBaseline: { enabled: boolean; pct: number };     // default true, 40
+  collarOffline: { enabled: boolean; hours: number };   // default true, 3
+}
+
+type AlertType = "no_movement" | "below_baseline" | "collar_offline" | "recovered" | "back_online";
+interface Alert {
+  id: string;            // stable: `${type}-${elephantId}-${date}`
+  type: AlertType;
+  elephantId: string;
+  at: string;            // when the rule fired
+  title: string;         // "Low activity: Elephant 03"
+  detail: string;        // "43% below the 7-day average"
+  readAt: string | null;
+}
+```
+
+## 5. Alert rules (draft **[confirm]**)
+
+Evaluated per elephant at time `now`, using only data up to the collar's last sync.
+
+1. **Collar offline** — no sync for ≥ `collarOffline.hours`. Status `offline`. Suppresses the no-movement rule.
+2. **No movement** — no steps recorded for ≥ `noMovement.hours` since the last hour with steps > 0. Status `low`.
+3. **Below baseline** — steps so far today < (100 − `pct`)% of the collar's own 7-day average up to the same time of day (partial current hour pro-rated). Only evaluated once that average reaches 800 steps (avoids night-time noise) and only when the collar has ≥ 7 complete days. Status `low`. Not raised when no-movement already fired for the same elephant that day.
+4. **Recovered / back online** — informational alerts when a condition clears.
+- Status priority: offline > low > normal.
+- An elephant with < 7 days of data is in **baseline building**: no below-baseline alerts, no average bars, banner "day N of 7".
+- Derived numbers (prototype assumptions **[confirm]**): an hour with < 150 steps counts as resting; active time = Σ min(1, steps/2400) hours; longest rest = longest run of resting hours in the last 24.
+
+The reference implementation is `metrics()` in `docs/reference/lofi-prototype.html`.
+
+## 6. API (dummy backend)
+
+Next.js route handlers under `src/app/api/`. Responses are JSON. All GET endpoints accept an optional `at` (ISO time) so the UI and tests can simulate a time of day; in production `at` defaults to now.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/camps` | `Camp[]` |
+| GET | `/api/camps/:campId/herd?at=` | `HerdRow[]`: elephant + `status`, `stepsToday`, `avgToNow`, `deltaPct`, `sparkline` (24 numbers or null), `lastSyncAt` |
+| GET | `/api/elephants/:id?range=day\|week\|month&at=` | elephant + status, banner, `today.hours`, `avg7.hours` (or null), `days` (daily totals for the range), stat tiles, 24 h active/resting cells |
+| GET | `/api/alerts?campId=&filter=unread\|all&at=` | `Alert[]`, newest first |
+| POST | `/api/alerts/:id/read` · `/api/alerts/read-all` | 204 |
+| POST | `/api/elephants/:id/checked` | 204 (marks that elephant's alerts read) |
+| GET / PUT | `/api/settings` | `RuleSettings` + notification prefs |
+
+- **Persistence now:** read state and settings are per-browser (cookie or localStorage) behind `src/lib/store`, so swapping to a database later changes one module.
+- **Dummy data:** a seeded generator (port of `buildHerd()` from the prototype): 12 elephants, 30 days of hourly steps from a diurnal profile with day-to-day and hour-to-hour jitter. It must reproduce these scenarios at 14:02 camp time:
+  - 03 low activity from 09:00 · 11 no steps since 08:00 · 07 offline since 10:40, battery 12% · 12 new collar with 2 days of history · 05 had low activity yesterday and recovered · the rest normal.
+- **Later:** the collar gateway writes `DaySteps` and collar status into a database; the route handlers read from it instead of the generator. The UI must not change.
+
+## 7. PWA requirements
+
+- Web app manifest (`app/manifest.ts`): name, short name, `display: standalone`, theme/background colors from the tokens, icons incl. a 180×180 Apple touch icon. Placeholder icon until there's a logo.
+- `apple-mobile-web-app-capable`, status bar style, `viewport-fit=cover` with safe-area padding.
+- Service worker: cache the app shell and the last API responses so the app opens offline and shows "Last updated …".
+- Web push (later issue): VAPID keys, subscribe from Settings after install, send when a rule fires, respect quiet hours.
+
+## 8. Out of scope for now
+
+Sign-in and roles, real collar ingestion, Thai translation, notes on an elephant, temperature / heart rate / SpO₂, multi-camp analytics.
+
+## 9. Open questions for the vets
+
+1. Night: elephants lie down for hours. Does no-movement need a longer window at night, or a separate recumbency rule?
+2. Baseline: the collar's own 7-day average, or also a camp-wide or manual baseline?
+3. Alert lifecycle: auto-resolve, stay until checked, or expire at the end of the day?
+4. Do mahouts get alerts (in Thai), or only vets?
+5. Should "Mark as checked" record an outcome (seen fine / treated / escalated) or a note?
