@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PageHeader from "@/components/sections/PageHeader";
 
 const partnerGroups = [
@@ -221,12 +222,12 @@ export default function CollaborationPage() {
           </p>
 
           <div className="mt-10 flex flex-wrap gap-4">
-            <a
+            <Link
               href="/"
               className="rounded-full bg-[#1f1a14] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#3a3026]"
             >
               Back to Home
-            </a>
+            </Link>
 
             <a
               href="/fieldwork"

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const navItems = [
   { label: "Issue", href: "/issue" },
   { label: "Fieldwork", href: "/fieldwork" },
@@ -9,9 +11,9 @@ const navItems = [
 export default function Navbar() {
   return (
     <nav className="flex items-center justify-between border-b border-[#1f1a14]/15 px-6 py-5 md:px-12 lg:px-20">
-      <a href="/" className="text-sm font-medium uppercase tracking-[0.3em]">
+      <Link href="/" className="text-sm font-medium uppercase tracking-[0.3em]">
         Elephant IEx
-      </a>
+      </Link>
 
       <div className="hidden gap-6 text-sm md:flex">
         {navItems.map((item) => (

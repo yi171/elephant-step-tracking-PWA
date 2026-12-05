@@ -1,0 +1,46 @@
+name: Feature or screen
+description: One scoped piece of the vet app. When it's ready to build, add the `claude` label.
+title: "[feat] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write it so someone new to the project could build it. Claude reads `CLAUDE.md` and `docs/spec.md` on every run, so point at sections there instead of repeating them.
+        **Nothing happens until you add the `claude` label** — edit freely first.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What and why
+      description: One or two sentences. What the vet needs to see or do.
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: Spec and references
+      description: Section of docs/spec.md, image in docs/reference/, part of the prototype.
+      placeholder: |
+        - docs/spec.md §3.3 Elephant detail
+        - docs/reference/figma/3-elephant-detail.png
+        - prototype: chartCard(), hourChartSVG()
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Concrete, checkable. These become the tests and the preview checklist.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+      description: What NOT to do in this issue (keeps the PR small).
+  - type: checkboxes
+    id: devices
+    attributes:
+      label: Check on the preview
+      options:
+        - label: iPhone, in Safari and installed to the Home Screen
+        - label: iPad split view
