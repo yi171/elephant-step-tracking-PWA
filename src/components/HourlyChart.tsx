@@ -67,18 +67,6 @@ export function HourlyChart({
               </text>
             </g>
           ))}
-          {g.avgBars && (
-            <path
-              d={g.avgBars
-                .map((b, h) => `${h === 0 ? "M" : "L"}${b.x} ${b.y} L${b.x + b.width} ${b.y}`)
-                .join(" ")}
-              fill="none"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeDasharray="1 4"
-              className="stroke-avg"
-            />
-          )}
           {g.bars.map((b, h) =>
             b ? (
               <rect
@@ -91,6 +79,19 @@ export function HourlyChart({
               />
             ) : null,
           )}
+          {g.avgBars?.map((b, h) => (
+            <rect
+              key={`a${h}`}
+              x={b.x}
+              y={b.y}
+              width={b.width}
+              height={b.height}
+              fill="none"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+              className="stroke-avg"
+            />
+          ))}
           <line x1={0} x2={g.width} y1={g.axisY} y2={g.axisY} className="stroke-line-strong" />
           {g.syncX !== null && (
             <>
@@ -164,7 +165,7 @@ export function HourlyChart({
         </span>
         {avg && (
           <span className="flex items-center gap-1.5">
-            <i aria-hidden className="inline-block h-0 w-4 border-t-2 border-dotted border-avg" />
+            <i aria-hidden className="inline-block size-2.5 border-[1.5px] border-dashed border-avg" />
             7-day average
           </span>
         )}
