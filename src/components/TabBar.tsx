@@ -3,18 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { AlertsResponse } from "@/lib/api/types";
-import { useApi } from "@/lib/client";
+import { useApi, useIsWide } from "@/lib/client";
+import { tabHref, type Tab } from "@/lib/herd/selection";
 
-const TABS = [
-  { href: "/", label: "Elephants", match: (p: string) => p === "/" || p.startsWith("/elephants") },
-  { href: "/alerts", label: "Alerts", match: (p: string) => p.startsWith("/alerts") },
-  { href: "/settings", label: "Settings", match: (p: string) => p.startsWith("/settings") },
+const TABS: { tab: Tab; label: string; match: (p: string) => boolean }[] = [
+  { tab: "elephants", label: "Elephants", match: (p) => p === "/" || p.startsWith("/elephants") },
+  { tab: "alerts", label: "Alerts", match: (p) => p.startsWith("/alerts") },
+  { tab: "settings", label: "Settings", match: (p) => p.startsWith("/settings") },
 ];
 
 // Same URL as the Alerts screen's Unread tab, so they share one request.
 const UNREAD_URL = "/api/alerts?filter=unread";
 
-export function TabBar({ className = "" }: { className?: string }) {
+export function TabBar({
+  className = "",
+  selectedId = null,
+}: {
+  className?: string;
+  /** The elephant open in the iPad pane; tabs link with it so it survives tab switches. */
+  selectedId?: string | null;
+}) {
+  const wide = useIsWide();
   const pathname = usePathname();
   const unread = useApi<AlertsResponse>(UNREAD_URL).data?.unreadCount ?? 0;
   return (
@@ -24,11 +33,11 @@ export function TabBar({ className = "" }: { className?: string }) {
     >
       {TABS.map((tab) => {
         const active = tab.match(pathname);
-        const badge = tab.href === "/alerts" ? unread : 0;
+        const badge = tab.tab === "alerts" ? unread : 0;
         return (
           <Link
-            key={tab.href}
-            href={tab.href}
+            key={tab.tab}
+            href={tabHref(tab.tab, selectedId, wide)}
             aria-current={active ? "page" : undefined}
             className={`flex min-h-11 flex-1 flex-col items-center gap-1 text-[11px] ${
               active ? "font-semibold text-ink" : "text-muted"
