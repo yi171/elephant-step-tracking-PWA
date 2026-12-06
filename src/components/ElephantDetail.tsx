@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState } from "react";
+import { DailyChart } from "./DailyChart";
 import { apiSend, HttpError, useApi } from "@/lib/client";
 import type { ElephantResponse } from "@/lib/api/types";
 import {
@@ -11,6 +12,7 @@ import {
   compareText,
   dayTiles,
   pickBanner,
+  rangeTiles,
   stepsLabel,
   stripLabels,
   updatedText,
@@ -31,6 +33,15 @@ const RANGES = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ] as const;
+
+const isRange = (v: string | null): v is Range => v === "day" || v === "week" || v === "month";
+
+/** Selected range from `?range=`, so it survives a refresh. Client only. */
+function initialRange(): Range {
+  if (typeof window === "undefined") return "day";
+  const v = new URLSearchParams(window.location.search).get("range");
+  return isRange(v) ? v : "day";
+}
 
 const BANNER_STYLE: Record<Banner["kind"], string> = {
   offline: "border-dashed border-line-strong bg-surface text-dark",
@@ -68,7 +79,14 @@ export function ElephantDetail({ id }: { id: string }) {
     `/api/elephants/${id}`,
   );
   const toast = useToast();
-  const [range, setRange] = useState<Range>("day");
+  const [range, setRangeState] = useState<Range>(initialRange);
+  const setRange = (r: Range) => {
+    setRangeState(r);
+    const url = new URL(window.location.href);
+    if (r === "day") url.searchParams.delete("range");
+    else url.searchParams.set("range", r);
+    window.history.replaceState(window.history.state, "", url);
+  };
   const [sheet, setSheet] = useState<"more" | "collar" | null>(null);
 
   if (!data) {
@@ -85,7 +103,7 @@ export function ElephantDetail({ id }: { id: string }) {
     );
   }
 
-  const { elephant, evaluation: ev, now } = data;
+  const { elephant, evaluation: ev, now, rules } = data;
   const offline = ev.rules.collarOffline.triggered;
   const banner = pickBanner(ev, elephant);
   const tiles = dayTiles(ev);
@@ -165,10 +183,26 @@ export function ElephantDetail({ id }: { id: string }) {
           </div>
         </>
       ) : (
-        <div className="rounded-xl border border-dashed border-line px-4 py-9 text-center text-sm text-muted">
-          <b className="mb-1 block font-bold text-ink">Coming soon</b>
-          The {range} view is not built yet.
-        </div>
+        <>
+          <section className="rounded-xl border border-line bg-bg p-3">
+            <div className="mb-2 flex items-baseline justify-between">
+              <b className="text-sm">Steps per day</b>
+              <span className="text-xs text-muted">{range === "week" ? "Last 7 days" : "Last 30 days"}</span>
+            </div>
+            <DailyChart
+              key={range}
+              days={range === "week" ? ev.week : ev.month}
+              avg={range === "week" ? ev.weekAvg : ev.monthAvg}
+              label={`Steps per day, ${range === "week" ? "last 7 days" : "last 30 days"}`}
+            />
+          </section>
+
+          <div className="flex gap-2.5">
+            {rangeTiles(range === "week" ? ev.week : ev.month, rules.belowBaseline.pct).map((t) => (
+              <StatTile key={t.label} value={t.value} label={t.label} />
+            ))}
+          </div>
+        </>
       )}
 
       <button
