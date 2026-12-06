@@ -61,24 +61,24 @@ export function HourlyChart({
         >
           {g.nightBands.map((b, i) => (
             <g key={i}>
-              <rect x={b.x} y={g.top} width={b.width} height={g.plotHeight} className="fill-night" />
-              <text x={b.x + 4} y={g.top + 11} className="fill-line-strong">
+              <rect x={b.x} y={g.top} width={b.width} height={g.plotHeight} className="fill-night-tint" />
+              <text x={b.x + 4} y={g.top + 11} className="fill-night-text" fontWeight={600}>
                 Night
               </text>
             </g>
           ))}
-          {g.avgBars?.map((b, h) => (
-            <rect
-              key={`a${h}`}
-              x={b.x}
-              y={b.y}
-              width={b.width}
-              height={b.height}
+          {g.avgBars && (
+            <path
+              d={g.avgBars
+                .map((b, h) => `${h === 0 ? "M" : "L"}${b.x} ${b.y} L${b.x + b.width} ${b.y}`)
+                .join(" ")}
               fill="none"
-              strokeDasharray="2 2"
-              className="stroke-line-strong"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeDasharray="1 4"
+              className="stroke-avg"
             />
-          ))}
+          )}
           {g.bars.map((b, h) =>
             b ? (
               <rect
@@ -87,7 +87,7 @@ export function HourlyChart({
                 y={b.y}
                 width={b.width}
                 height={b.height}
-                className={tip === h ? "fill-ink" : "fill-bar"}
+                className={tip === h ? "fill-data-hi" : "fill-data"}
               />
             ) : null,
           )}
@@ -99,10 +99,11 @@ export function HourlyChart({
                 x2={g.syncX}
                 y1={g.top}
                 y2={bottom}
-                strokeDasharray="3 3"
-                className="stroke-line-strong"
+                strokeWidth={2}
+                strokeDasharray="4 3"
+                className="stroke-sync"
               />
-              <text x={g.syncX + 4} y={g.top + 24} className="fill-muted">
+              <text x={g.syncX + 4} y={g.top + 24} fontWeight={600} className="fill-sync">
                 Last sync
               </text>
             </>
@@ -112,11 +113,10 @@ export function HourlyChart({
             x2={g.nowX}
             y1={g.top}
             y2={bottom}
-            strokeWidth={1.5}
-            opacity={0.5}
-            className="stroke-dark"
+            strokeWidth={2}
+            className="stroke-now"
           />
-          <text x={g.nowX + 4} y={g.top + 11} fontWeight={600} className="fill-dark">
+          <text x={g.nowX + 4} y={g.top + 11} fontWeight={700} className="fill-now">
             Now
           </text>
           {g.ticks.map((t) => (
@@ -159,12 +159,12 @@ export function HourlyChart({
       </div>
       <div className="mt-2 flex gap-4 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <i aria-hidden className="inline-block size-2.5 border border-bar bg-bar" />
+          <i aria-hidden className="inline-block size-2.5 rounded-[2px] bg-data" />
           Today
         </span>
         {avg && (
           <span className="flex items-center gap-1.5">
-            <i aria-hidden className="inline-block size-2.5 border border-dashed border-line-strong" />
+            <i aria-hidden className="inline-block h-0 w-4 border-t-2 border-dotted border-avg" />
             7-day average
           </span>
         )}

@@ -36,10 +36,10 @@ const BANNER_STYLE: Record<Banner["kind"], string> = {
   offline: "border-dashed border-line-strong bg-surface text-dark",
   no_movement: "border-alert-line bg-alert-bg text-alert-text",
   low: "border-alert-line bg-alert-bg text-alert-text",
-  building: "border-line-strong bg-night text-dark",
+  building: "border-info-line bg-info-bg text-info-text",
 };
 
-const CELL_STYLE = { active: "bg-bar", resting: "bg-line", nodata: "bg-night" } as const;
+const CELL_STYLE = { active: "bg-active", resting: "bg-resting", nodata: "bg-line" } as const;
 
 const BACK = (
   <Link
@@ -203,9 +203,9 @@ export function ElephantDetail({ id }: { id: string }) {
         <div className="mt-2 flex gap-4 text-xs text-muted">
           {(
             [
-              ["Active", "bg-bar"],
-              ["Resting", "bg-line"],
-              ["No data", "bg-night border border-line"],
+              ["Active", "bg-active"],
+              ["Resting", "bg-resting"],
+              ["No data", "bg-line"],
             ] as const
           ).map(([label, cls]) => (
             <span key={label} className="flex items-center gap-1.5">
