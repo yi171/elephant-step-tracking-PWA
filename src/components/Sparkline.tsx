@@ -12,7 +12,7 @@ export function Sparkline({ values }: { values: readonly (number | null)[] }) {
       <polyline
         points={points}
         fill="none"
-        stroke="var(--color-bar)"
+        stroke="var(--color-data)"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />

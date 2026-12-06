@@ -27,9 +27,20 @@
   --color-night-text: #5b61b8;
   --color-active: #2fb457;
   --color-resting: #9aa8f0;
+  --color-active-text: #1e7a3c;
   --color-info-bg: #e3eeff;
   --color-info-line: #3478f6;
   --color-info-text: #1d4fb0;
+
+  /* Avatar placeholders: soft fills + dark text, picked per elephant. */
+  --color-avatar-1: #dbe8ff;
+  --color-avatar-2: #d3f1e0;
+  --color-avatar-3: #ffe8d6;
+  --color-avatar-4: #e6e8fb;
+  --color-avatar-5: #d2f0ed;
+  --color-avatar-6: #fbe0ef;
+  --color-avatar-7: #fff1c2;
+  --color-avatar-8: #e5e5e5;
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui,
