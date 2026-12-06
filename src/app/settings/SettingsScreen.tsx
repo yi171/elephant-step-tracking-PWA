@@ -47,19 +47,40 @@ export function SettingsScreen() {
   const base = settingsApi.data;
   const settings = base ? overlay.reduce(mergeSettingsPatch, base) : undefined;
 
-  const save = async (patch: SettingsPatch) => {
+  // Saves run one at a time, in tap order. Concurrent PUTs raced each other and
+  // each completion refreshed/cleared the overlay, so the toggle replayed
+  // intermediate states. Now the overlay (and the refresh) only settle once the
+  // whole queue has drained, so the UI flips exactly once per tap.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const failed = useRef(false);
+
+  const save = (patch: SettingsPatch) => {
     const id = nextId.current++;
     pending.current.set(id, patch);
     setOverlay([...pending.current.values()]);
-    try {
-      await apiSend<Settings>("PUT", "/api/settings", patch);
-      await settingsApi.refresh();
-    } catch {
-      toast("Could not save. Change undone.");
-    } finally {
-      pending.current.delete(id);
-      setOverlay([...pending.current.values()]);
-    }
+    queue.current = queue.current.then(async () => {
+      try {
+        await apiSend<Settings>("PUT", "/api/settings", patch);
+      } catch {
+        failed.current = true;
+        pending.current.delete(id);
+        setOverlay([...pending.current.values()]);
+      }
+      if (nextId.current - 1 !== id) return; // newer taps still queued
+      try {
+        await settingsApi.refresh();
+      } catch {
+        // keep showing the last data
+      }
+      pending.current.clear();
+      setOverlay([]);
+    }).then(() => {
+      if (failed.current && pending.current.size === 0) {
+        failed.current = false;
+        toast("Could not save. Change undone.");
+      }
+    });
+    return queue.current;
   };
 
   if (!settings) {
