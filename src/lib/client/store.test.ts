@@ -170,4 +170,31 @@ describe("createApiStore", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(store.getSnapshot("/a").data).toBe(2);
   });
+
+  it("marks a service-worker cache answer as stale and does not persist it", async () => {
+    const swAnswer = {
+      ...ok({ n: 7 }),
+      headers: { get: (k: string) => ({ "x-sw-from-cache": "1", "x-sw-cached-at": "4000" })[k] ?? null },
+    };
+    const storage = memoryStorage();
+    const store = createApiStore({ fetch: async () => swAnswer, storage, now: () => 9000 });
+    await store.refresh("/a");
+    expect(store.getSnapshot("/a")).toMatchObject({
+      data: { n: 7 }, stale: true, updatedAt: 4000, loading: false,
+    });
+    expect(store.getSnapshot("/a").error).toBeInstanceOf(Error);
+    expect(storage.map.size).toBe(0);
+  });
+
+  it("keeps existing data and its time when the service worker answers from cache", async () => {
+    const storage = memoryStorage({ "nei:api:/a": JSON.stringify({ data: { n: 1 }, at: 5 }) });
+    const swAnswer = {
+      ...ok({ n: 1 }),
+      headers: { get: (k: string) => ({ "x-sw-from-cache": "1", "x-sw-cached-at": "4000" })[k] ?? null },
+    };
+    const store = createApiStore({ fetch: async () => swAnswer, storage });
+    store.getSnapshot("/a");
+    await store.refresh("/a");
+    expect(store.getSnapshot("/a")).toMatchObject({ stale: true, updatedAt: 5 });
+  });
 });

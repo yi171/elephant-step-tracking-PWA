@@ -23,7 +23,13 @@ export type StorageLike = {
 export type FetchLike = (
   url: string,
   init?: { method?: string; headers?: Record<string, string>; body?: string; cache?: "no-store" },
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
+) => Promise<{
+  ok: boolean;
+  status: number;
+  headers?: { get(name: string): string | null };
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}>;
 
 export class HttpError extends Error {
   constructor(public status: number, message?: string) {
@@ -139,6 +145,21 @@ export function createApiStore({
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) throw new HttpError(res.status);
         const data = await res.json();
+        // The service worker answers from its cache when the network is down.
+        // That is not a fresh response: keep it out of the local cache and mark it stale.
+        if (res.headers?.get("x-sw-from-cache")) {
+          const swAt = Number(res.headers.get("x-sw-cached-at"));
+          const cur = e.snapshot;
+          set(e, {
+            data: cur.data !== undefined ? cur.data : data,
+            error: new Error("Offline"),
+            loading: false,
+            stale: true,
+            updatedAt:
+              cur.data !== undefined ? cur.updatedAt : Number.isFinite(swAt) && swAt > 0 ? swAt : null,
+          });
+          return;
+        }
         const at = now();
         writeCache(url, data, at);
         set(e, { data, error: null, loading: false, stale: false, updatedAt: at });
