@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HerdResponse, Settings } from "@/lib/api/types";
 import { useApi } from "@/lib/client";
+import { readListState, writeListState } from "@/lib/herd/listState";
 import { ago, SORT_LABEL, visibleHerd, type HerdFilter, type HerdSort } from "@/lib/herd/view";
 import { CampPicker } from "./CampPicker";
 import { ElephantRow } from "./ElephantRow";
@@ -21,9 +22,42 @@ export function ElephantList({ selectedId }: { selectedId?: string }) {
   const campId = settings.data?.campId ?? null;
   const herd = useApi<HerdResponse>(campId ? `/api/camps/${encodeURIComponent(campId)}/herd` : null);
 
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<HerdFilter>("all");
-  const [sort, setSort] = useState<HerdSort>("attention");
+  const [query, setQueryState] = useState(() => readListState().query);
+  const [filter, setFilterState] = useState<HerdFilter>(() => readListState().filter);
+  const [sort, setSortState] = useState<HerdSort>(() => readListState().sort);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+
+  const setQuery = (v: string) => {
+    setQueryState(v);
+    writeListState({ query: v });
+  };
+  const setFilter = (v: HerdFilter) => {
+    setFilterState(v);
+    writeListState({ filter: v });
+  };
+  const setSort = (v: HerdSort) => {
+    setSortState(v);
+    writeListState({ sort: v });
+  };
+
+  // The scroll container is the list's parent (SplitLayout).
+  const hasRows = !!herd.data;
+  useLayoutEffect(() => {
+    const el = rootRef.current?.parentElement;
+    if (!el || !hasRows || restored.current) return;
+    restored.current = true;
+    el.scrollTop = readListState().scrollTop;
+  }, [hasRows]);
+  useEffect(() => {
+    const el = rootRef.current?.parentElement;
+    if (!el) return;
+    const onScroll = () => {
+      if (restored.current && el.clientHeight > 0) writeListState({ scrollTop: el.scrollTop });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
   const [campOpen, setCampOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
 
@@ -73,7 +107,7 @@ export function ElephantList({ selectedId }: { selectedId?: string }) {
       : null;
 
   return (
-    <>
+    <div ref={rootRef}>
       <div className="mb-2 flex min-h-11 items-center justify-between gap-2">
         <button
           type="button"
@@ -142,6 +176,6 @@ export function ElephantList({ selectedId }: { selectedId?: string }) {
           setSortOpen(false);
         }}
       />
-    </>
+    </div>
   );
 }
