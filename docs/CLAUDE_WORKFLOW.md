@@ -21,7 +21,7 @@ issue ──(add `claude` label)──▶ Claude works on branch claude/issue-N
 1. ✅ **Claude GitHub App + secret** — done with `/install-github-app` (Dec 2026). The secret is `CLAUDE_CODE_OAUTH_TOKEN`, a token tied to one person's Claude subscription, so every run counts against **that person's** plan limits. If that person leaves or hits their limits: run `claude setup-token` on another account and replace the secret, or switch to an `ANTHROPIC_API_KEY` (pay per use; see the comment in `claude.yml`).
 2. **Create the label** `claude` (Issues → Labels → New label).
 3. **Protect `main`**: require a pull request and the `CI / check` status before merging. (On a private repo this needs GitHub Pro/Team or a public repo; otherwise just agree as a team to always merge through PRs.)
-4. **Connect hosting** for preview deploys (see "Hosting" below).
+4. **Connect hosting** for preview deploys (Vercel, see "Hosting" below).
 5. Collaborators who should be able to trigger Claude need **write access** to the repo.
 
 If you re-run `/install-github-app` later, choose *Skip workflow update (configure secrets only)* so it doesn't overwrite `claude.yml`.
@@ -40,17 +40,11 @@ Tips
 - Claude cannot approve or merge PRs, and only pushes to its own branch or the PR's branch.
 - You can ask questions without asking for code: "@claude how does the below-baseline rule handle a new collar?"
 
-## Hosting (decide once)
+## Hosting
 
-| | Vercel Hobby (free) | Cloudflare Workers (free) |
-|---|---|---|
-| Next.js support | native | needs an adapter (vinext / OpenNext) |
-| Preview URL per PR | yes | yes (turn on preview builds in Workers Builds) |
-| Private repo + commits from Claude or teammates | **blocked** — only the account owner's commits deploy | check when setting up |
-| Public repo | works for everyone | works |
-| Terms | personal, non-commercial use | — |
+The repo is **public** and hosted on **Vercel Hobby** (free). Every PR gets a preview URL, and commits from Claude and teammates deploy because the repo is public. Hobby is for personal, non-commercial use; if that changes, move to a paid Vercel plan.
 
-Simplest path: make the repo public and use Vercel Hobby. If the repo must stay private, use Cloudflare or a paid Vercel plan.
+Don't commit secrets: the repo is public.
 
 ## Files involved
 

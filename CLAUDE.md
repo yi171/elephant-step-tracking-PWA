@@ -56,4 +56,15 @@ npm run build        # production build
 
 ## Current state of the repo
 
-The pages in `src/app/{issue,fieldwork,action,collaboration,platform}`, `src/components/{layout,sections}` and `src/data` are a placeholder public website from an earlier plan. They will be replaced by the vet app; the first scaffold issue removes them (they stay in git history).
+The placeholder website is gone. What exists now:
+
+- `src/lib/domain/` — types, camp-time helpers, `evaluateElephant` rules engine (tested)
+- `src/lib/mock/` — seeded dummy-data generator (`generateDummyData`, `CAMP_ID`, `SECOND_CAMP_ID`)
+- `src/lib/api/` — shared response/settings types, `now` resolution, settings validation and the pure response builders (tested)
+- `src/lib/store/` — `Store` interface with a cookie implementation (settings, read state)
+- `src/lib/data/` — `getCampData` etc.; the only module that knows the data is dummy
+- `src/app/api/` — thin route handlers for the endpoints in `docs/spec.md` §6
+- `src/components/` — `Button`, `StatusPill`, `TabBar`, `ElephantList`, `SplitLayout`
+- `src/app/` — page stubs: `/`, `/elephants/[id]`, `/alerts`, `/settings`, `/install`
+
+Not built yet: the real screens, the service worker and manifest, web push.
