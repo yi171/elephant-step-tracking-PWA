@@ -23,7 +23,7 @@ export function AlertRow({
       type="button"
       onClick={onClick}
       className={`flex min-h-16 w-full items-start gap-3 rounded-xl border p-3 text-left ${
-        unread ? "border-line-strong bg-bg" : "border-line bg-surface-alt"
+        unread ? "border-info-line bg-info-bg" : "border-line bg-surface-alt"
       }`}
     >
       <span
@@ -45,7 +45,7 @@ export function AlertRow({
       </span>
       {unread && (
         <>
-          <span aria-hidden className="mt-1.5 size-2.5 flex-none rounded-full bg-alert-line" />
+          <span aria-hidden className="mt-1.5 size-2.5 flex-none rounded-full bg-info-line" />
           <span className="sr-only">Unread</span>
         </>
       )}

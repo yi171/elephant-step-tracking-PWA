@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertGroupLabel, alertTimeLabel, groupAlerts } from "./alertGroups";
+import { alertGroupLabel, alertRowTitle, alertTimeLabel, groupAlerts } from "./alertGroups";
 
 // Camp is UTC+7. now = 6 Dec 00:30 camp time = 5 Dec 17:30Z.
 const NOW = "2026-12-05T17:30:00Z";
@@ -48,5 +48,14 @@ describe("groupAlerts", () => {
     expect(g[2].items.map((i) => i.id)).toEqual(["c", "d"]);
     expect(groupAlerts(items.slice(2), NOW).map((x) => x.label)).toEqual(["Earlier"]);
     expect(groupAlerts([], NOW)).toEqual([]);
+  });
+});
+
+describe("alertRowTitle", () => {
+  it("does not repeat the elephant name", () => {
+    expect(alertRowTitle("Elephant 07", "Collar offline: Elephant 07")).toBe("Elephant 07 · Collar offline");
+  });
+  it("keeps titles without the name suffix", () => {
+    expect(alertRowTitle("Elephant 03", "Recovered")).toBe("Elephant 03 · Recovered");
   });
 });

@@ -1,25 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { AlertRow } from "@/components/AlertRow";
-import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState, ErrorState, LoadingRows, StaleBanner } from "@/components/StateViews";
 import { useToast } from "@/components/Toast";
 import { apiSend, useApi } from "@/lib/client";
 import type { AlertFilter, AlertsResponse } from "@/lib/api/types";
-import { alertTimeLabel, groupAlerts } from "@/lib/domain";
+import { alertRowTitle, alertTimeLabel, groupAlerts } from "@/lib/domain";
 
 export const alertsUrl = (filter: AlertFilter) => `/api/alerts?filter=${filter}`;
 
 export function AlertsList() {
-  const [filter, setFilter] = useState<AlertFilter>("unread");
   const router = useRouter();
   const toast = useToast();
-  // Always subscribe to the unread URL too: it is the TabBar's URL, so the request is shared.
+  // One chronological list (read + unread). The unread URL is the TabBar's, so the request is shared.
   const unread = useApi<AlertsResponse>(alertsUrl("unread"));
-  const all = useApi<AlertsResponse>(alertsUrl("all"));
-  const current = filter === "unread" ? unread : all;
+  const current = useApi<AlertsResponse>(alertsUrl("all"));
   const { data } = current;
   const unreadCount = unread.data?.unreadCount ?? data?.unreadCount ?? 0;
 
@@ -53,16 +49,6 @@ export function AlertsList() {
           </button>
         )}
       </div>
-      <SegmentedControl<AlertFilter>
-        label="Filter alerts"
-        className="mb-3"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "unread", label: `Unread (${unreadCount})` },
-          { value: "all", label: "All" },
-        ]}
-      />
       <div className="flex flex-col gap-3">
         {current.stale && <StaleBanner updatedAt={current.updatedAt} />}
         {!data && current.error ? (
@@ -70,7 +56,7 @@ export function AlertsList() {
         ) : !data ? (
           <LoadingRows />
         ) : data.alerts.length === 0 ? (
-          <EmptyState title={filter === "unread" ? "No unread alerts" : "No alerts yet"} />
+          <EmptyState title="No alerts yet" />
         ) : (
           groupAlerts(data.alerts, data.now).map((g) => (
             <section key={g.label} aria-label={g.label} className="flex flex-col gap-2">
@@ -81,7 +67,7 @@ export function AlertsList() {
                   <AlertRow
                     key={a.id}
                     type={a.type}
-                    title={`${a.elephantName} · ${a.title}`}
+                    title={alertRowTitle(a.elephantName, a.title)}
                     time={alertTimeLabel(a.at, data.now)}
                     detail={a.detail}
                     unread={isUnread}

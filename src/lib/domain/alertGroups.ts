@@ -37,3 +37,10 @@ export function groupAlerts<T extends { at: string }>(items: readonly T[], now: 
   }
   return groups.filter((g) => g.items.length > 0);
 }
+
+/** "Elephant 07 · Collar offline": the alert title already ends in ": <name>", so drop the repeat. */
+export function alertRowTitle(elephantName: string, title: string): string {
+  const suffix = `: ${elephantName}`;
+  const label = title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
+  return `${elephantName} · ${label}`;
+}
