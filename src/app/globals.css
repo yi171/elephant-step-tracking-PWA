@@ -2,7 +2,7 @@
 
 /* Design tokens: the 13 Figma variables (docs/spec.md §3.8).
    Exposed as CSS custom properties and Tailwind colors (bg-surface, text-muted, border-line, ...). */
-@theme {
+@theme static {
   --color-ink: #222222;
   --color-dark: #444444;
   --color-muted: #777777;
