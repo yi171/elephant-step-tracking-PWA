@@ -26,14 +26,15 @@ function stepsColor(row: HerdRow): string {
   return "text-active-text";
 }
 
-export function subtitle(row: HerdRow): string {
-  if (row.status === "offline") return `${row.tag} · last sync ${ago(row.minutesSinceSync)}`;
-  if (row.baselineDay !== null) return `${row.tag} · baseline day ${row.baselineDay} of 7`;
-  return row.tag;
+export function subtitle(row: HerdRow): string | null {
+  if (row.status === "offline") return `last sync ${ago(row.minutesSinceSync)}`;
+  if (row.baselineDay !== null) return `baseline day ${row.baselineDay} of 7`;
+  return null;
 }
 
 export function ElephantRow({ row, selected = false }: { row: HerdRow; selected?: boolean }) {
   const offline = row.status === "offline";
+  const note = subtitle(row);
   return (
     <Link
       href={`/elephants/${row.id}`}
@@ -48,7 +49,7 @@ export function ElephantRow({ row, selected = false }: { row: HerdRow; selected?
       />
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="block max-w-full truncate text-[15px] font-semibold">{row.name}</span>
-        <span className="block max-w-full truncate text-xs text-muted">{subtitle(row)}</span>
+        {note && <span className="block max-w-full truncate text-xs text-muted">{note}</span>}
         <StatusPill status={row.status} />
       </span>
       <span className="flex flex-none flex-col items-end">
