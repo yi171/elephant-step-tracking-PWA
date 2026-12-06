@@ -36,11 +36,17 @@ const RANGES = [
 
 const isRange = (v: string | null): v is Range => v === "day" || v === "week" || v === "month";
 
-/** Selected range from `?range=`, so it survives a refresh. Client only. */
+/**
+ * Last range picked in this session. Each bottom tab is its own route, so the
+ * detail pane remounts on every tab switch; this keeps the range across them.
+ */
+let lastRange: Range = "day";
+
+/** `?range=` wins (refresh / shared link), else the last pick. Client only. */
 function initialRange(): Range {
   if (typeof window === "undefined") return "day";
   const v = new URLSearchParams(window.location.search).get("range");
-  return isRange(v) ? v : "day";
+  return isRange(v) ? v : lastRange;
 }
 
 const BANNER_STYLE: Record<Banner["kind"], string> = {
@@ -81,6 +87,7 @@ export function ElephantDetail({ id }: { id: string }) {
   const toast = useToast();
   const [range, setRangeState] = useState<Range>(initialRange);
   const setRange = (r: Range) => {
+    lastRange = r;
     setRangeState(r);
     const url = new URL(window.location.href);
     if (r === "day") url.searchParams.delete("range");
