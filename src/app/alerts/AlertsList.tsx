@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { AlertRow } from "@/components/AlertRow";
 import { EmptyState, ErrorState, LoadingRows, StaleBanner } from "@/components/StateViews";
 import { useToast } from "@/components/Toast";
-import { apiSend, useApi } from "@/lib/client";
+import { apiSend, useApi, useIsWide } from "@/lib/client";
+import { alertTargetHref } from "@/lib/herd/selection";
 import type { AlertFilter, AlertsResponse } from "@/lib/api/types";
 import { alertRowTitle, alertTimeLabel, groupAlerts } from "@/lib/domain";
 
@@ -12,6 +13,7 @@ export const alertsUrl = (filter: AlertFilter) => `/api/alerts?filter=${filter}`
 
 export function AlertsList() {
   const router = useRouter();
+  const wide = useIsWide();
   const toast = useToast();
   // One chronological list (read + unread). The unread URL is the TabBar's, so the request is shared.
   const unread = useApi<AlertsResponse>(alertsUrl("unread"));
@@ -27,7 +29,7 @@ export function AlertsList() {
         toast("Could not mark as read");
       }
     }
-    router.push(`/elephants/${elephantId}`);
+    router.push(alertTargetHref(elephantId, wide));
   };
 
   const markAll = async () => {

@@ -15,6 +15,7 @@ export default async function ElephantPage({
   return (
     <SplitLayout
       phoneView="detail"
+      selectedId={id}
       list={<ElephantList selectedId={id} />}
       detail={<ElephantDetail id={id} />}
     />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   CHART_HEIGHT,
   hourChartGeometry,
@@ -32,7 +32,8 @@ export function HourlyChart({
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [tip, setTip] = useState<number | null>(null);
 
-  useEffect(() => {
+  // Layout effect: measure before first paint so the chart never flashes at the fallback width.
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const measure = () => setWidth(el.clientWidth || FALLBACK_WIDTH);
