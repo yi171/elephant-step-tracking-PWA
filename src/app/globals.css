@@ -17,6 +17,20 @@
   --color-alert-line: #e8590c;
   --color-alert-text: #b34700;
 
+  /* Data colours (colour-blind friendly: blue / orange / teal / vermilion). */
+  --color-data: #3478f6;
+  --color-data-hi: #7fb0ff;
+  --color-avg: #00a396;
+  --color-now: #e8590c;
+  --color-sync: #b83280;
+  --color-night-tint: #e6e8fb;
+  --color-night-text: #5b61b8;
+  --color-active: #2fb457;
+  --color-resting: #9aa8f0;
+  --color-info-bg: #e3eeff;
+  --color-info-line: #3478f6;
+  --color-info-text: #1d4fb0;
+
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui,
     sans-serif;
