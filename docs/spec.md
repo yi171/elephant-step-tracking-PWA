@@ -136,19 +136,49 @@ The reference implementation is `metrics()` in `docs/reference/lofi-prototype.ht
 
 ## 6. API (dummy backend)
 
-Next.js route handlers under `src/app/api/`. Responses are JSON. All GET endpoints accept an optional `at` (ISO time) so the UI and tests can simulate a time of day; in production `at` defaults to now.
+Next.js route handlers under `src/app/api/`, all dynamic with `Cache-Control: no-store`. Types are in `src/lib/api/types.ts` and shared with the client. Response building is in pure functions in `src/lib/api/`; the route files are thin wrappers.
 
-| Method | Path | Returns |
+```ts
+interface Settings {
+  campId: string;                                   // default "camp-1"
+  rules: RuleSettings;                              // defaults in §4
+  notifications: { push: boolean; quietHours: "off" | "22:00-06:00" | "23:00-05:00" };
+  language: "en" | "th";
+  demoTime: "live" | "14:02";                       // default "14:02" while the data is dummy
+}
+interface HerdRow {
+  id: string; name: string; tag: string; collarId: string;
+  status: Status; stepsToday: number; deltaPct: number | null;
+  baselineDay: number | null; lastSyncAt: string; minutesSinceSync: number;
+  sparkline: (number | null)[];                     // 24 values, from Evaluation.cells
+}
+interface HerdResponse { now: string; demo: boolean; camp: Camp; updatedAt: string | null;
+  counts: { all: number; attention: number; offline: number }; rows: HerdRow[] }
+interface ElephantResponse { now: string; demo: boolean; elephant: Elephant; evaluation: Evaluation; rules: RuleSettings }
+interface AlertItem extends Alert { elephantName: string }
+interface AlertsResponse { now: string; demo: boolean; unreadCount: number; alerts: AlertItem[] }
+```
+
+- `updatedAt` is the latest sync among collars that aren't offline. `attention` counts status `low`. `rows` are unsorted: the client sorts and filters.
+- `alerts` are newest first: today's alerts from every elephant's evaluation plus the historical alerts, with `readAt` filled in from the store. `unreadCount` counts all unread alerts of the camp, whatever `filter` is.
+- `Evaluation` (see `src/lib/domain/metrics.ts`) covers the day, week and month: `todayHours`, `avgHours`, `cells`, `week`, `month`, stat-tile values and the rule states. There is no `range` parameter.
+
+**Which time is "now".** A valid `at` (ISO 8601 with an offset, e.g. `2026-12-06T14:02:00+07:00`) wins; an invalid one returns 400. Otherwise, when `settings.demoTime` is `"14:02"`, now is today's camp date at 14:02 camp time, so the scenarios below always show. Otherwise it is the real time. Every response carries the `now` it used and `demo` (true only when demo time was applied). The client computes "N min ago" against this `now`, never the device clock.
+
+| Method | Path | Result |
 |---|---|---|
 | GET | `/api/camps` | `Camp[]` |
-| GET | `/api/camps/:campId/herd?at=` | `HerdRow[]`: elephant + `status`, `stepsToday`, `avgToNow`, `deltaPct`, `sparkline` (24 numbers or null), `lastSyncAt` |
-| GET | `/api/elephants/:id?range=day\|week\|month&at=` | elephant + status, banner, `today.hours`, `avg7.hours` (or null), `days` (daily totals for the range), stat tiles, 24 h active/resting cells |
-| GET | `/api/alerts?campId=&filter=unread\|all&at=` | `Alert[]`, newest first |
-| POST | `/api/alerts/:id/read` · `/api/alerts/read-all` | 204 |
+| GET | `/api/camps/:campId/herd?at=` | `HerdResponse`; unknown camp 404; "Second camp" has no rows |
+| GET | `/api/elephants/:id?at=` | `ElephantResponse`; unknown id 404 |
+| GET | `/api/alerts?campId=&filter=unread\|all&at=` | `AlertsResponse` (`campId` defaults to the settings' camp, `filter` to `unread`) |
+| POST | `/api/alerts/:id/read` | 204 |
+| POST | `/api/alerts/read-all?campId=` | 204 |
 | POST | `/api/elephants/:id/checked` | 204 (marks that elephant's alerts read) |
-| GET / PUT | `/api/settings` | `RuleSettings` + notification prefs |
+| GET / PUT | `/api/settings` | `Settings`. PUT takes a partial object, rejects unknown keys and out-of-range values with 400, and returns the merged settings. |
 
-- **Persistence now:** read state and settings are per-browser (cookie or localStorage) behind `src/lib/store`, so swapping to a database later changes one module.
+Settings limits (assumptions **[confirm]**): no-movement 1–12 h, below-baseline 10–90 %, collar-offline 1–24 h.
+
+- **Persistence now:** read state and settings are per-browser cookies behind the `Store` interface in `src/lib/store` (read ids older than 31 days are pruned; invalid cookies fall back to defaults). `src/lib/data` is the only module that knows the data is dummy, so swapping to a database later changes one module.
 - **Dummy data:** a seeded generator (port of `buildHerd()` from the prototype): 12 elephants, 30 days of hourly steps from a diurnal profile with day-to-day and hour-to-hour jitter. It must reproduce these scenarios at 14:02 camp time:
   - 03 low activity from 09:00 · 11 no steps since 08:00 · 07 offline since 10:40, battery 12% · 12 new collar with 2 days of history · 05 had low activity yesterday and recovered · the rest normal.
 - **Later:** the collar gateway writes `DaySteps` and collar status into a database; the route handlers read from it instead of the generator. The UI must not change.
