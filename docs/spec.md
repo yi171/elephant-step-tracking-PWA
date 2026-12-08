@@ -42,7 +42,7 @@ Reference images are in `docs/reference/figma/`. The prototype implements all of
   - **Month:** same for the last 30 days; date labels weekly.
 - Stat tiles (3). Day: Active time, Longest rest, Last step. Week/Month: Daily average, Lowest day, Days below baseline.
 - Collar card: "Collar ID · Battery N% · Synced N min ago · Signal good" → Collar details sheet (battery, last sync, signal, firmware).
-- Activity last 24h : 24 cells ending with the current hour; active / resting / no data; labels "HH:00 yesterday" … "Now".
+- Activity last 24h: 24 cells ending with the current hour; active / resting / no data; labels "HH:00 yesterday" … "Now".
 
 ### 3.4 Alerts (`4-alerts.png`)
 - Title, "Mark all read", segmented Unread (n) / All.
