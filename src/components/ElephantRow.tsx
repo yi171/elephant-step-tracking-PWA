@@ -28,7 +28,7 @@ function stepsColor(row: HerdRow): string {
 
 export function subtitle(row: HerdRow): string | null {
   if (row.status === "offline") return `last sync ${ago(row.minutesSinceSync)}`;
-  if (row.baselineDay !== null) return `baseline day ${row.baselineDay} of 7`;
+  if (row.baselineDay !== null) return `Only ${row.baselineDay} days of data`;
   return null;
 }
 
@@ -39,23 +39,23 @@ export function ElephantRow({ row, selected = false }: { row: HerdRow; selected?
     <Link
       href={`/elephants/${row.id}`}
       aria-current={selected ? "page" : undefined}
-      className={`flex min-h-[72px] items-center gap-3 rounded-xl border bg-bg p-3 ${
+      className={`flex min-h-[94px] items-center gap-3 rounded-xl border bg-bg p-3 ${
         selected ? "border-2 border-dark" : "border-line"
       }`}
     >
       <span
         aria-hidden
-        className={`size-10 flex-none rounded-full border border-line ${avatarClass(row.id)}`}
+        className={`size-13 flex-none rounded-full border border-line ${avatarClass(row.id)}`}
       />
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <span className="block max-w-full truncate text-[15px] font-semibold">{row.name}</span>
-        {note && <span className="block max-w-full truncate text-xs text-muted">{note}</span>}
+        <span className="block max-w-full truncate text-[17px] font-semibold">{row.name}</span>
+        {note && <span className="block max-w-full truncate text-[14px] text-muted">{note}</span>}
         <StatusPill status={row.status} />
       </span>
       <span className="flex flex-none flex-col items-end">
-        <b className={`text-[22px] leading-none font-bold tabular-nums ${stepsColor(row)}`}>{fmt.format(row.stepsToday)}</b>
-        <span className="mt-0.5 text-[11px] text-muted">
-          {offline ? `as of ${formatCampTime(new Date(row.lastSyncAt))}` : "steps today"}
+        <b className={`text-[28px] leading-none font-bold tabular-nums ${stepsColor(row)}`}>{fmt.format(row.stepsToday)}</b>
+        <span className="mt-0.5 text-[14px] text-muted">
+          {offline ? `as of ${formatCampTime(new Date(row.lastSyncAt))}` : ""}
         </span>
         {!offline && <Sparkline values={row.sparkline} />}
       </span>

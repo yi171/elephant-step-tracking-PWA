@@ -115,7 +115,7 @@ export function ElephantDetail({ id }: { id: string }) {
   const banner = pickBanner(ev, elephant);
   const tiles = dayTiles(ev);
   const strip = stripLabels(ev.cells);
-  const subtitle = `${elephant.tag} · Collar ${elephant.collar.id}`;
+  const subtitle = `${elephant.tag}  | Collar ${elephant.collar.id}`;
 
   const markChecked = async () => {
     setSheet(null);
@@ -227,7 +227,7 @@ export function ElephantDetail({ id }: { id: string }) {
       </button>
 
       <section className="rounded-xl border border-line bg-bg p-3">
-        <b className="text-sm">Active and resting, last 24 hours</b>
+        <b className="text-sm">Activity last 24h</b>
         <div className="mt-2.5 flex gap-0.5" role="img" aria-label="Active and resting hours, oldest first">
           {ev.cells.map((c, i) => (
             <i
@@ -241,7 +241,7 @@ export function ElephantDetail({ id }: { id: string }) {
           <span>{strip.first}</span>
           <span>{strip.last}</span>
         </div>
-        <div className="mt-2 flex gap-4 text-xs text-muted">
+        <div className="mt-2 flex gap-4 text-[13px] ">
           {(
             [
               ["Active", "bg-active"],

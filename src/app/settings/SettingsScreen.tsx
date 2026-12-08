@@ -115,7 +115,7 @@ export function SettingsScreen() {
 
       <SettingsGroup
         title="Alert rules"
-        note="Draft thresholds — to be confirmed with the NEI vets. Tap a rule to change its threshold."
+        note="Draft thresholds to be confirmed."
       >
         {RULE_KEYS.map((k) => (
           <SettingsRow
