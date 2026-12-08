@@ -161,9 +161,8 @@ export function ElephantDetail({ id }: { id: string }) {
           <span className="text-[40px] font-bold leading-none">{formatSteps(ev.stepsToday)}</span>
           <span className="text-sm text-muted">{stepsLabel(ev)}</span>
         </div>
-        <p className="mt-1.5 text-[13px] text-muted">
-          {compareText(ev)} · {updatedText(ev)}
-        </p>
+        <p className="mt-1.5 text-[13px] text-muted">{compareText(ev)}</p>
+        <p className="mt-0.5 text-[13px] text-muted">{updatedText(ev)}</p>
       </div>
 
       <SegmentedControl label="Range" options={RANGES} value={range} onChange={setRange} />

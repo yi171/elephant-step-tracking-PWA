@@ -71,7 +71,6 @@ export function AlertsList() {
                     type={a.type}
                     title={alertRowTitle(a.elephantName, a.title)}
                     time={alertTimeLabel(a.at, data.now)}
-                    detail={a.detail}
                     unread={isUnread}
                     onClick={() => void open(a.id, a.elephantId, isUnread)}
                   />
