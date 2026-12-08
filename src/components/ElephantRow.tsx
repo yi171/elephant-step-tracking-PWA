@@ -50,14 +50,17 @@ export function ElephantRow({ row, selected = false }: { row: HerdRow; selected?
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="block max-w-full truncate text-[17px] font-semibold">{row.name}</span>
         {note && <span className="block max-w-full truncate text-[14px] text-muted">{note}</span>}
-        <StatusPill status={row.status} />
+        {row.status !== "normal" && <StatusPill status={row.status} />}
       </span>
       <span className="flex flex-none flex-col items-end">
         <b className={`text-[28px] leading-none font-bold tabular-nums ${stepsColor(row)}`}>{fmt.format(row.stepsToday)}</b>
-        <span className="mt-0.5 text-[14px] text-muted">
-          {offline ? `as of ${formatCampTime(new Date(row.lastSyncAt))}` : ""}
-        </span>
-        {!offline && <Sparkline values={row.sparkline} />}
+        {offline ? (
+          <span className="mt-0.5 text-[14px] text-muted">
+            as of {formatCampTime(new Date(row.lastSyncAt))}
+          </span>
+        ) : (
+          <Sparkline values={row.sparkline} />
+        )}
       </span>
     </Link>
   );

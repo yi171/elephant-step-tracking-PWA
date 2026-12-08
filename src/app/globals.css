@@ -43,8 +43,8 @@
   --color-avatar-8: #e5e5e5;
 
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif;
 }
 
 html,
