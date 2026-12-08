@@ -29,11 +29,11 @@ Reference images are in `docs/reference/figma/`. The prototype implements all of
 - Title "Elephants", search field (name, tag or collar ID, live filtering).
 - Filter chips with live counts: All · Needs attention · Offline.
 - Sort control: needs attention (default) · name · most steps · fewest steps. "Needs attention" order: low activity first (largest shortfall first), then offline, then normal; ties by name.
-- Elephant row: avatar placeholder, name, tag (plus "last sync 3 h ago" when offline, plus "baseline day N of 7" for a new collar), status pill, steps today (large), "steps today" label, and a 24-hour sparkline. An offline row shows the steps as of the last sync and "as of HH:MM" instead of the sparkline.
+- Elephant row: avatar placeholder, name, tag (plus "last sync 3 h ago" when offline, plus "Only N days of data" for a new collar), status pill, steps today (large, no caption for online collars), and a 24-hour sparkline. An offline row shows the steps as of the last sync and "as of HH:MM" instead of the sparkline.
 - Empty states: no match for the search; no elephants for the filter; camp with no collars.
 
 ### 3.3 Elephant detail (`3-elephant-detail.png`)
-- Nav bar: back ("‹ Elephants"), name, "Tag · Collar ID", and a "···" menu (Mark as checked, Collar details).
+- Nav bar: back ("‹ Elephants"), name, "Tag | Collar ID", and a "···" menu (Mark as checked, Collar details).
 - Status banner (only one, in this priority): Collar offline (neutral, dashed) → No movement (alert) → Low activity (alert) → Baseline building, day N of 7 (info) → none.
 - Steps today, large, with "7-day average at this time: X (±N%)" and "Updated N min ago". Offline: "steps as of HH:MM".
 - Segmented control Day / Week / Month.
@@ -42,7 +42,7 @@ Reference images are in `docs/reference/figma/`. The prototype implements all of
   - **Month:** same for the last 30 days; date labels weekly.
 - Stat tiles (3). Day: Active time, Longest rest, Last step. Week/Month: Daily average, Lowest day, Days below baseline.
 - Collar card: "Collar ID · Battery N% · Synced N min ago · Signal good" → Collar details sheet (battery, last sync, signal, firmware).
-- Active and resting, last 24 hours: 24 cells ending with the current hour; active / resting / no data; labels "HH:00 yesterday" … "Now".
+- Activity last 24h: 24 cells ending with the current hour; active / resting / no data; labels "HH:00 yesterday" … "Now".
 
 ### 3.4 Alerts (`4-alerts.png`)
 - Title, "Mark all read", segmented Unread (n) / All.
