@@ -29,7 +29,7 @@ Reference images are in `docs/reference/figma/`. The prototype implements all of
 - Title "Elephants", search field (name, tag or collar ID, live filtering).
 - Filter chips with live counts: All · Needs attention · Offline.
 - Sort control: needs attention (default) · name · most steps · fewest steps. "Needs attention" order: low activity first (largest shortfall first), then offline, then normal; ties by name.
-- Elephant row: avatar placeholder, name, tag (plus "last sync 3 h ago" when offline, plus "baseline day N of 7" for a new collar), status pill, steps today (large), "steps today" label, and a 24-hour sparkline. An offline row shows the steps as of the last sync and "as of HH:MM" instead of the sparkline.
+- Elephant row: avatar placeholder, name, tag (plus "last sync 3 h ago" when offline, plus "Only N days of data" for a new collar), status pill, steps today (large, no caption for online collars), and a 24-hour sparkline. An offline row shows the steps as of the last sync and "as of HH:MM" instead of the sparkline.
 - Empty states: no match for the search; no elephants for the filter; camp with no collars.
 
 ### 3.3 Elephant detail (`3-elephant-detail.png`)
